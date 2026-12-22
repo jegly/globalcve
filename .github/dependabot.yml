@@ -34,5 +34,9 @@ updates:
       - dependency-name: "react-dom"
         update-types: ["version-update:semver-major"]
 
+      # typescript-eslint doesn't support TypeScript 7 yet, and linting breaks with it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
     versioning-strategy: "increase-if-necessary"  
     rebase-strategy: "auto"

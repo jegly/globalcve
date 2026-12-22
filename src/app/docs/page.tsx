@@ -1,66 +1,93 @@
-import React from 'react';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+
+export const metadata: Metadata = { title: 'API' };
+
+const PARAMS = [
+  ['query', 'A CVE ID or search words. Required.'],
+  ['severity', 'critical, high, medium, low or unknown'],
+  ['source', 'A source ID, such as NVD, EUVD, CERT-FR or REDHAT'],
+  ['isKev', 'true for CVEs in the CISA KEV catalog only'],
+  ['hasExploit', 'true for CVEs with an ExploitDB entry only'],
+  ['within', 'Published in the last this many days'],
+  ['startDate, endDate', 'Publication date range, as ISO dates'],
+  ['sort', 'newest (default), oldest or score'],
+  ['limit, startIndex', 'Page size (50 by default, 100 at most) and offset'],
+];
+
+const SYNTAX = [
+  ['openssl heap', 'Both words'],
+  ['"buffer overflow"', 'The exact phrase'],
+  ['nginx|apache', 'Either word'],
+  ['linux -android', 'The first word without the second'],
+];
+
+function Table({ rows }: { rows: string[][] }) {
+  return (
+    <dl className="divide-y divide-line border-y border-line text-sm">
+      {rows.map(([term, meaning]) => (
+        <div key={term} className="grid gap-x-6 gap-y-1 py-2.5 sm:grid-cols-[13rem_1fr]">
+          <dt className="font-mono">{term}</dt>
+          <dd className="text-muted">{meaning}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const Code = ({ children }: { children: string }) => (
+  <pre className="overflow-x-auto rounded border border-line bg-panel p-4 font-mono text-sm">{children}</pre>
+);
 
 export default function DocsPage() {
   return (
-    <main className="min-h-screen bg-[#282a36] text-[#f8f8f2] p-8">
-      <h1 className="text-4xl font-bold text-[#50fa7b] mb-4">GlobalCVE API Docs</h1>
-      <p className="text-lg text-[#8be9fd] mb-8">
-        This page documents how to query CVE data, filter by severity, and integrate with your tools.
-      </p>
-
-      <section className="mb-12 space-y-4 text-sm">
-        <h2 className="text-2xl font-semibold text-[#ff79c6]">🚀 Getting Started</h2>
-        <p>
-          Our API supports RESTful endpoints for CVE search, filtering, and metadata enrichment. Authentication is optional for public queries.
+    <div className="max-w-3xl space-y-10 leading-relaxed">
+      <div className="space-y-3">
+        <h1 className="text-2xl font-semibold tracking-tight">API</h1>
+        <p className="text-muted">
+          Two read-only JSON endpoints, no key needed. Please run your own copy for anything automated: every request here fans
+          out to public services with strict rate limits.
         </p>
-
-        <h3 className="text-lg font-semibold text-yellow-400">⚠️ API Usage Notice</h3>
+      </div>
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold">Search</h2>
+        <Code>GET /api/cves?query=openssl&amp;severity=high</Code>
+        <Table rows={PARAMS} />
+        <p>Searches on this site and in the API use the same syntax:</p>
+        <Table rows={SYNTAX} />
+      </section>
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold">Latest</h2>
+        <Code>GET /api/latest-cves?days=3&amp;sort=score</Code>
         <p>
-          The GlobalCVE API is designed for <strong>local deployment only</strong>. Due to strict security settings and rate-limit concerns on the public site (<a href="https://globalcve.xyz" className="underline text-blue-300">globalcve.xyz</a>), direct API access is <strong>not available</strong> from the hosted frontend.
-        </p>
-
-        <h3 className="text-lg font-semibold text-green-400">✅ How to Use the API</h3>
-        <ul className="list-disc list-inside">
-          <li>Clone the repository</li>
-          <li>Run the project locally (<code>npm run dev</code>)</li>
-          <li>Access the API via <code>http://localhost:3000/api/cves?query=...</code></li>
-        </ul>
-
-        <h3 className="text-lg font-semibold text-purple-400">🔐 Why This Matters</h3>
-        <p>
-          GlobalCVE prioritizes security and performance. Hosting the API publicly would expose it to abuse, scraping, and potential denial-of-service risks. For contributors and developers, local deployment offers:
-        </p>
-        <ul className="list-disc list-inside">
-          <li>Full access to all query parameters</li>
-          <li>Reliable testing and debugging</li>
-          <li>No external throttling or middleware interference</li>
-          <li>Easy to deploy in a Docker container</li>
-        </ul>
-
-        <hr className="my-4 border-gray-600" />
-        <p>
-          📌 This note applies to both the <a href="https://github.com/globalcve/globalcve-site" className="underline text-blue-300">GitHub API documentation</a> and the <a href="https://globalcve.xyz/docs" className="underline text-blue-300">live site docs</a>. Please ensure you run the API locally for full functionality.
+          CVEs published in the last 1, 3 or 7 <code className="font-mono text-sm">days</code>. The filters above work here too.
         </p>
       </section>
-
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-[#bd93f9] mb-2">🔍 Example Endpoint</h2>
-        <pre className="bg-[#44475a] p-4 rounded-md text-sm overflow-x-auto">
-          GET /api/cves?query=openssl&amp;severity=high
-        </pre>
-        <p className="text-sm text-[#6272a4] mt-2">
-          Returns CVEs matching "openssl" with high severity.
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold">Response</h2>
+        <Code>{`{
+  "query": "openssl",
+  "total": 214,
+  "results": [{
+    "id": "CVE-2014-0160",
+    "severity": "HIGH",
+    "score": 7.5,
+    "published": "2014-04-07T22:55:03.893Z",
+    "source": "NVD",
+    "sources": [{ "source": "NVD", "url": "https://..." }],
+    "kev": true,
+    "epss": 0.99,
+    ...
+  }],
+  "advisories": [...],
+  "sources": [{ "source": "NVD", "ok": true, "count": 210 }, ...]
+}`}</Code>
+        <p>
+          Check <code className="font-mono text-sm">sources</code> before treating a result as complete. A source that failed has{' '}
+          <code className="font-mono text-sm">ok: false</code> and the reason. The full list is on the{' '}
+          <Link href="/sources" className="underline underline-offset-3">sources page</Link>.
         </p>
       </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold text-[#f1fa8c] mb-2">📦 Coming Soon</h2>
-        <ul className="list-disc list-inside">
-          <li>Rate limiting and caching</li>
-          <li>Vendor-specific filters</li>
-          <li>Export formats (JSON, CSV)</li>
-        </ul>
-      </section>
-    </main>
+    </div>
   );
 }

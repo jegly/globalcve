@@ -1,168 +1,69 @@
-<p align="center">
-  <img src="docs/assets/globalCVE_V2.png" alt="GlobalCVE Logo" width="300"/>
-</p>
+# GlobalCVE
 
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/jegly/globalcve)
+Search for a vulnerability once and see what the US and EU databases, vendors and national CERTs each say about it.
 
-**_Global threats. Unified insights._**
+Live at [globalcve.xyz](https://globalcve.xyz).
 
-<p align="center">
-<img src="https://img.shields.io/badge/TypeScript-6272A4?logo=typescript&logoColor=white" />
-<img src="https://img.shields.io/badge/Next.js-44475A?logo=next.js&logoColor=white" />
-<img src="https://img.shields.io/badge/Node.js-50FA7B?logo=node.js&logoColor=white" />
-<img src="https://img.shields.io/badge/React-FF79C6?logo=react&logoColor=white" />
-<img src="https://img.shields.io/badge/TailwindCSS-8BE9FD?logo=tailwindcss&logoColor=black" />
-<img src="https://img.shields.io/badge/Commits-F1FA8C?logo=github" />
-<img src="https://img.shields.io/badge/Branch-Stable-50FA7B?logo=github&logoColor=white" />
-<img src="https://img.shields.io/badge/Security-CVE%20Tracking-FF5555" />
-  </a>
-</p>
+![Search results for "mitel", with matching CVEs on the left and CERT advisories on the right](docs/assets/search.jpg)
 
-<a href="https://www.buymeacoffee.com/jegly"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-green.png" alt="Buy Me A Coffee" height="41" width="174"></a> 
+## What it does
 
+- Merges every source's entry for a CVE into one result, with a link back to each original.
+- Shows which CVEs are being exploited (CISA KEV), have a public exploit (ExploitDB), or are likely to be exploited soon (EPSS).
+- Matches CVEs to bulletins from CERTs in Japan, Germany, France, the Netherlands, Italy, Poland, Sweden, Canada and Hong Kong.
+- Tells you when a source didn't answer, so you know the results are incomplete.
 
+There is also a feed of the [latest CVEs](https://globalcve.xyz/latest), a [dashboard](https://globalcve.xyz/dashboard) and a JSON API.
 
-## 🏷️ What Sets Us Apart
+## Running it
 
-GlobalCVE isn’t just another vulnerability feed. We’re building a transparent, unified, and open-source backbone for global CVE intelligence.
+You need Node.js 20.9 or newer.
 
-- **Multi-source aggregation**  
-  We pull from public feeds across continents — NVD, CIRCL, JVN, ExploitDB, and more — with full attribution and fallback logic.
-
-- **Open by design**  
-  No paywalls, no vendor lock-in. Our code is public, our API is free, and our roadmap is community-driven.
-
-- **Minimalist and scalable**  
-  Built with serverless architecture and clean UI logic, GlobalCVE is fast, forkable, and easy to integrate.
-
-- **Security-first ethos**  
-  We prioritize clarity, provenance, and responsible data use.
-- **Built by builders**  
-  This isn’t a product. It’s infrastructure. And it’s yours to use, improve, and extend.
-
----
-
-<p align="center">
-  <a href="https://globalcve.xyz" target="_blank">
-    🌐 Visit the live site → <strong>globalcve.xyz</strong>
-  </a>
-</p>
-
-
-# 🌐 GlobalCVE
-
-
-
-An open-source vulnerability intelligence platform that aggregates CVEs from multiple national and vendor sources — cleanly, transparently, and developer-friendly.
-
----
-
-## 🏷️ What Sets Us Apart
-
-- **Unified CVE view** — no duplicates, no noise  
-- **Custom badges** for source attribution  
-- **Minimalist UI** with dark mode and loading states  
-- **Serverless architecture** — scalable and fast  
-- **Open-source and free forever**
-
----
-
-## 🌍 Sources We Support
-
-- 🇺🇸 NVD (US National Vulnerability Database)  
-- 🇯🇵 JVN (Japan Vulnerability Notes)  
-- 🇨🇭 CIRCL (Luxembourg CERT feed)  
-- 🧨 ExploitDB (Public exploit repository)  
-- 🇨🇳 CNNVD — *in testing repo*
-- 🤖 Android Security Bulletins (ASB) — *in testing repo*  
-- 🇫🇷 CERT-FR — *in testing repo*
-- Testing Repo contains many many many sources.
-
----
-
-## ⚙️ Tech Stack
-
-- **Frontend**: Next.js (App Router), Tailwind CSS  
-- **Backend**: Node.js, Express-style API routes  
-- **Data**: CSV + JSON parsing, serverless fetch logic  
-- **Deployment**: Vercel (coming soon), custom domain support  
-- **Optional DBs**: SQLite, Supabase, or flat file cache
-
----
-## Screenshots
-
-Here’s a preview of GlobalCVE’s UI:
-
-### Homepage 
-![Homepage Light](screenshots/homepage1.png)
-
-### Homepage 
-![Homepage Dark](screenshots/homepage2.png)
-![Homepage Dark](screenshots/homepage3_beta_testing.png)
-
-
-## 📦 Getting Started
-
-### Prerequisites
-- Node.js 18+
-- **NVD API Key** (optional, but required for NVD source)
-
-### Getting an NVD API Key
-1. Visit [https://nvd.nist.gov/developers/request-an-api-key](https://nvd.nist.gov/developers/request-an-api-key)
-2. Request a free API key
-3. You'll receive it via email
-
-**Note:** If you don't want to use the NVD source, you can skip this step. Other sources like **CISA KEV** cover most critical CVEs and don't require an API key.
-
-### Installation
-
-1. Clone the repository:
 ```bash
 git clone https://github.com/jegly/globalcve.git
 cd globalcve
-```
-
-2. Install dependencies:
-```bash
 npm install
-```
-
-3. Create a `.env.local` file in the root directory:
-```bash
-NVD_API_KEY=your_api_key_here
-```
-
-4. Run the development server:
-```bash
 npm run dev
 ```
 
-Then visit [http://localhost:3000](http://localhost:3000) to view the site.
+Then open http://localhost:3000. It works without any keys, but both of these raise rate limits. Put them in `.env.local`:
 
+| Variable | What it's for |
+| --- | --- |
+| `NVD_API_KEY` | NVD allows 5 requests per 30 seconds without a key and 50 with one. [Request a free key](https://nvd.nist.gov/developers/request-an-api-key). |
+| `GITHUB_TOKEN` | GitHub allows 60 requests an hour without a token and 5,000 with one. It needs no scopes. |
 
----
+## Sources
 
-## 🧪 Testing Branch (Beta)
+| Type | Sources |
+| --- | --- |
+| Databases | NVD, EUVD, CVE.org, with CIRCL as its fallback |
+| CERTs | JVN (Japan), CERT-Bund (Germany), CERT-FR (France), NCSC-NL (Netherlands), CSIRT Italia, CERT Polska, CERT-SE (Sweden), CERT-EU, Canadian Centre for Cyber Security, HKCERT (Hong Kong) |
+| Vendors and packages | Red Hat, Microsoft, Cisco, GitHub Advisories, OSV (includes Debian and Ubuntu) |
+| Exploitation | CISA KEV, ExploitDB, EPSS |
 
-Our **[testing repository](https://github.com/jegly/globalcve-testing)** is now **live and running**! with many new features!  🎉
+Some limits to know about:
 
-**New features in testing:**
-- 📊 **Advanced visualization charts** for CVE trends and statistics
-- 🔍 **Enhanced search functions** with complex query support
-- 🌐 **40+ additional sources** including vendor-specific advisories (Cisco, VMware, Oracle, Red Hat, Ubuntu, Debian, SAP, and more)
-- 🎨 Improved UI/UX with better filtering and sorting
+- CERT and Cisco bulletins come from feeds that only carry recent items, so older CVEs won't show them.
+- For very broad searches, only the newest 2,000 NVD matches are loaded. The page says so when that happens.
+- ExploitDB is a copy in `data/exploitdb`, not a live feed. To update it, replace `files_exploits.csv` with the [current one](https://gitlab.com/exploit-database/exploitdb).
+- China's CNNVD and CNVD, Russia's BDU and South Korea's KNVD have no feed that can be read reliably. Spain's INCIBE is too slow to query.
 
-**⚠️ Status:** Still in beta — expect occasional bugs and breaking changes. We're actively merging stable features into the main branch.
+## API
 
-**Want to test cutting-edge features?** Check out [globalcve/testing](https://github.com/jegly/globalcve-testing) and report any issues you find!
+```
+GET /api/cves?query=openssl&severity=high
+GET /api/latest-cves?days=3&sort=score
+```
 
----
-## 🛠️ Contributing - Dont be Shy !  :)
+Parameters and search syntax are in [docs/index.md](docs/index.md). Please run your own copy for automated use, because each request is passed on to public services with their own limits.
 
-We welcome PRs, parser improvements, and new source integrations. Whether you're fixing bugs, adding new CVE feeders, or improving the UI — we’d love your help.
-Send me a email if you want to get onboard !
+## Contributing
 
+New sources are especially welcome. An RSS or Atom feed usually takes two lines: see [docs/contributing.md](docs/contributing.md).
 
----
+## Support
 
-> Built with clarity, minimalism, and a deep respect for reproducibility.
+If this is useful to you, you can [buy me a coffee](https://www.buymeacoffee.com/jegly).
+
+[MIT license](LICENSE)
