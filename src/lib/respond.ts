@@ -9,6 +9,7 @@ export type ListResponse = {
   advisories: Advisory[];
   advisoryTotal: number;
   sources: SourceStatus[];
+  days?: number;
 };
 
 const MAX_ADVISORIES = 30;
@@ -19,6 +20,7 @@ export async function toListResponse(query: string, found: SearchResult, params:
   const advisories = filterAdvisories(found.advisories, filters);
   return {
     query,
+    days: found.days,
     total: results.length,
     results: await withEpss(results.slice(filters.offset, filters.offset + filters.limit)),
     // Some bulletins cover hundreds of CVEs. The full list is one click away at the source.

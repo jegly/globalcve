@@ -1,16 +1,19 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { formatDate } from '@/lib/format';
 import { getKev } from '@/lib/kev';
+import { getText } from '@/lib/preferences';
 import { mostWarned } from '@/lib/search';
 import Regions from './components/Regions';
 import SearchView from './components/SearchView';
-import { Flag, formatDate, Score } from './components/Tags';
+import { Flags, Score } from './components/Tags';
 
 export const maxDuration = 60;
 
-async function MostWarned() {
+async function Trending() {
+  const { t } = await getText();
   const items = (await mostWarned(10).catch(() => [])).filter((item) => item.regions.length > 0);
-  if (!items.length) return <p className="text-muted">No bulletins could be loaded just now.</p>;
+  if (!items.length) return <p className="text-muted">{t('none')}</p>;
   return (
     <ul className="divide-y divide-line border-y border-line">
       {items.map((item) => (
@@ -19,7 +22,7 @@ async function MostWarned() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-4">
               <Link href={`/cve/${item.id}`} prefetch={false} className="font-bold tabular-nums">{item.id}</Link>
-              {item.exploited && <Flag title="In CISA's Known Exploited Vulnerabilities catalog">Exploited</Flag>}
+              <Flags kev={item.exploited} />
             </div>
             <p className="line-clamp-2 text-[15px] leading-snug text-muted sm:line-clamp-1">{item.title}</p>
           </div>
@@ -31,19 +34,19 @@ async function MostWarned() {
 }
 
 async function RecentlyExploited() {
+  const { language, t } = await getText();
   const kev = await getKev().catch(() => null);
   if (!kev) return null;
   const newest = [...kev.values()].sort((a, b) => b.dateAdded.localeCompare(a.dateAdded)).slice(0, 9);
   return (
     <section>
-      <h2 className="heading">Newly exploited</h2>
-      <p className="mb-5 mt-1 text-muted">The latest additions to CISA&apos;s catalog of vulnerabilities used in real attacks.</p>
+      <h2 className="heading mb-5">{t('newlyExploited')}</h2>
       <ul className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
         {newest.map((k) => (
           <li key={k.cveID} className="border-t border-line py-3.5">
             <Link href={`/cve/${k.cveID}`} prefetch={false} className="font-bold tabular-nums">{k.cveID}</Link>
             <p className="mt-0.5 text-[15px] leading-snug">{k.vulnerabilityName}</p>
-            <p className="mt-1 text-[13px] text-muted">{formatDate(k.dateAdded)}</p>
+            <p className="mt-1 text-[13px] text-muted">{formatDate(k.dateAdded, language)}</p>
           </li>
         ))}
       </ul>
@@ -51,23 +54,24 @@ async function RecentlyExploited() {
   );
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const searching = !!(await searchParams).q;
+type Params = Promise<Record<string, string | undefined>>;
+
+export default async function Home({ searchParams }: { searchParams: Params }) {
+  const params = await searchParams;
+  const { t } = await getText();
+  const searching = ['q', 'severity', 'source', 'within', 'isKev', 'hasExploit'].some((name) => params[name]);
   return (
     <>
-      <h1 className="sr-only">Search vulnerabilities</h1>
+      <h1 className="sr-only">{t('vulnerabilities')}</h1>
       <Suspense>
         <SearchView />
       </Suspense>
       {!searching && (
         <div className="wrap mt-12 space-y-16">
           <section>
-            <h2 className="heading">Most warned about</h2>
-            <p className="mb-5 mt-1 max-w-[70ch] text-muted">
-              From bulletins in the last two weeks. A filled code means that country&apos;s agency has warned about the CVE.
-            </p>
-            <Suspense fallback={<p role="status" className="min-h-[40rem] text-muted">Reading the latest bulletins.</p>}>
-              <MostWarned />
+            <h2 className="heading mb-5">{t('trending')}</h2>
+            <Suspense fallback={<p role="status" className="min-h-[40rem] text-muted">{t('loading')}</p>}>
+              <Trending />
             </Suspense>
           </section>
           <Suspense>

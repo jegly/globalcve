@@ -41,6 +41,8 @@ export function parseFilters(params: URLSearchParams): Filters {
   };
 }
 
+const dateOf = (v: Vulnerability) => v.listed ?? v.published;
+
 export function filterVulnerabilities(list: Vulnerability[], f: Filters): Vulnerability[] {
   const dated = f.from !== -Infinity || f.to !== Infinity;
   const kept = list.filter((v) => {
@@ -49,15 +51,16 @@ export function filterVulnerabilities(list: Vulnerability[], f: Filters): Vulner
     if ((f.hasExploit || f.source === 'EXPLOITDB') && !v.exploits.length) return false;
     if (f.source && f.source !== 'EXPLOITDB' && ![...v.sources, ...v.advisories].some((s) => s.source === f.source)) return false;
     if (dated) {
-      const published = Date.parse(v.published ?? '');
+      const published = Date.parse(dateOf(v) ?? '');
       if (!(published >= f.from && published <= f.to)) return false;
     }
     return true;
   });
   // Undated entries go last whichever way the list is sorted.
   const byDate = (a: Vulnerability, b: Vulnerability, direction: 1 | -1) => {
-    if (!a.published || !b.published) return Number(!a.published) - Number(!b.published);
-    return direction * a.published.localeCompare(b.published);
+    const [first, second] = [dateOf(a), dateOf(b)];
+    if (!first || !second) return Number(!first) - Number(!second);
+    return direction * first.localeCompare(second);
   };
   return kept.sort((a, b) =>
     f.sort === 'score' ? (b.score ?? 0) - (a.score ?? 0) || byDate(a, b, -1) : byDate(a, b, f.sort === 'oldest' ? 1 : -1),

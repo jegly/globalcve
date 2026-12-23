@@ -39,22 +39,36 @@ export function searchEuvd(text: string): Promise<SourceRecord[]> {
   });
 }
 
+/** The most recently updated records published since a date, 100 to a page. */
+async function fetchSince(days: number, maxPages: number, assigner?: string): Promise<{ items: Item[]; total: number }> {
+  const fromDate = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const fetchPage = (page: number) =>
+    getJson<{ items: Item[]; total: number }>(
+      `${API}?${new URLSearchParams({ fromDate, size: '100', page: String(page), ...(assigner && { assigner }) })}`,
+    );
+  const first = await fetchPage(0);
+  const pages = Math.min(maxPages, Math.ceil(first.total / 100));
+  const rest = await mapLimit(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 1), 3, fetchPage);
+  const items = [first, ...rest].flatMap((page) => page.items);
+  return { items: items.filter((item) => !/rejected or withdrawn/i.test(item.description ?? '')), total: first.total };
+}
+
 /** A vendor's own CVE records from the last year. Read here because NVD allows so few requests. */
 export function searchPublisher(publisher: Publisher): Promise<SourceRecord[]> {
   return cached(`euvd:publisher:${publisher.id}`, 3600, async () => {
-    const fromDate = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
-    const fetchPage = (page: number) =>
-      getJson<{ items: Item[]; total: number }>(
-        `${API}?${new URLSearchParams({ assigner: publisher.assigner, fromDate, size: '100', page: String(page) })}`,
-      );
-    const first = await fetchPage(0);
-    const pages = Math.min(6, Math.ceil(first.total / 100));
-    const rest = await mapLimit(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 1), 3, fetchPage);
-    return [first, ...rest]
-      .flatMap((page) => page.items.map(toRecord))
+    const found = await mapLimit(publisher.assigners, 2, (assigner) => fetchSince(365, 6, assigner));
+    return found
+      .flatMap(({ items }) => items.map(toRecord))
       .flatMap((record) => [
         { ...record, keywords: publisher.words },
         { id: record.id, source: publisher.id, url: publisher.bulletins, keywords: publisher.words },
       ]);
+  });
+}
+
+export function latestEuvd(): Promise<{ records: SourceRecord[]; available: number }> {
+  return cached('euvd:latest', 900, async () => {
+    const { items, total } = await fetchSince(7, 5);
+    return { records: items.map(toRecord), available: total };
   });
 }

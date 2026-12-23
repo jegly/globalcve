@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { Archivo } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/react';
+import { getText, getTheme } from '@/lib/preferences';
+import { LanguageProvider } from './components/Language';
 import Nav from './components/Nav';
+import Preferences from './components/Preferences';
 import './globals.css';
 
 const title = 'GlobalCVE: search vulnerabilities across national databases';
@@ -19,24 +22,28 @@ export const metadata: Metadata = {
 
 const archivo = Archivo({ subsets: ['latin', 'latin-ext'], axes: ['wdth'], variable: '--font-archivo' });
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [{ language, t }, theme] = await Promise.all([getText(), getTheme()]);
   return (
-    <html lang="en" className={archivo.variable}>
+    <html lang={language} data-theme={theme} className={archivo.variable}>
       <body className="flex min-h-screen flex-col antialiased">
-        <header className="band -mb-px">
-          <div className="wrap py-4">
-            <Nav />
-          </div>
-        </header>
-        <main className="flex-1 pb-20">{children}</main>
+        <LanguageProvider language={language}>
+          <header className="band -mb-px">
+            <div className="wrap flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+              <Nav />
+              <Preferences theme={theme} />
+            </div>
+          </header>
+          <main className="flex-1 pb-20">{children}</main>
+        </LanguageProvider>
         <footer className="border-t border-line">
           <div className="wrap flex flex-wrap justify-between gap-x-8 gap-y-2 py-6 text-sm text-muted">
             <p>
-              Made by <a href="https://jegly.xyz" className="text-ink">JEGLY</a>. Check the original advisory before acting on anything here.
+              {t('madeBy')} <a href="https://jegly.xyz" className="text-ink">JEGLY</a>
             </p>
             <p className="flex gap-5">
               <a href="https://github.com/jegly/globalcve">GitHub</a>
-              <a href="https://www.buymeacoffee.com/jegly">Buy me a coffee</a>
+              <a href="https://www.buymeacoffee.com/jegly">{t('coffee')}</a>
             </p>
           </div>
         </footer>

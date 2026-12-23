@@ -1,52 +1,41 @@
 import type { Metadata } from 'next';
-import { REGIONS, SOURCES, type SourceMeta } from '@/lib/sources/meta';
+import Link from 'next/link';
+import { placeName } from '@/lib/format';
+import { getText } from '@/lib/preferences';
+import { SOURCES, type SourceMeta } from '@/lib/sources/meta';
 import Band from '../components/Band';
 
 export const metadata: Metadata = { title: 'Sources' };
 
-const GROUPS: [SourceMeta['kind'], string, string][] = [
-  ['cert', 'Countries and regions', 'Recent bulletins, matched to CVEs by ID. Titles stay in their original language.'],
-  ['database', 'Vulnerability databases', 'Searched live for every query.'],
-  ['vendor', 'Vendors and ecosystems', 'A mix of live searches, bulletins, and CVE records the vendor wrote itself.'],
-  ['enrichment', 'Exploitation data', 'Added to every CVE that has it.'],
-];
+const KINDS: SourceMeta['kind'][] = ['vendor', 'cert', 'database', 'enrichment'];
 
-const place = (code: string | null) => REGIONS.find((r) => r.code === code)?.name ?? code;
-
-export default function SourcesPage() {
+export default async function SourcesPage() {
+  const { language, t } = await getText();
   return (
     <>
-      <Band title="Sources">
-        <p className="max-w-[60ch] text-lg leading-relaxed">
-          {SOURCES.length} places this site reads from. When one doesn&apos;t answer, the results say so.
-        </p>
-      </Band>
+      <Band title={t('nav.sources')} />
       <div className="wrap mt-12 space-y-16">
-        {GROUPS.map(([kind, title, note]) => (
+        {KINDS.map((kind) => (
           <section key={kind} className="grid gap-x-14 gap-y-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
-            <div>
-              <h2 className="heading">{title}</h2>
-              <p className="mt-1 leading-relaxed text-muted">{note}</p>
-            </div>
+            <h2 className="heading">{t(`kind.${kind}`)}</h2>
             <ul className="grid gap-x-10 sm:grid-cols-2">
               {SOURCES.filter((s) => s.kind === kind).map((s) => (
                 <li key={s.id} className="border-t border-line py-3">
-                  <a href={s.home} target="_blank" rel="noopener noreferrer" className="font-bold">{s.name}</a>
-                  {kind === 'cert' && <span className="ml-3">{place(s.region)}</span>}
+                  {s.browsable ? (
+                    <Link href={`/?source=${s.id}`} prefetch={false} className="font-bold">{s.name}</Link>
+                  ) : (
+                    <span className="font-bold">{s.name}</span>
+                  )}
+                  {kind === 'cert' && <span className="ml-3">{placeName(s.region!, language)}</span>}
                   <p className="text-[15px] text-muted">{s.about}</p>
+                  <a href={s.home} target="_blank" rel="noopener noreferrer" className="text-[13px] text-muted">
+                    {new URL(s.home).hostname.replace(/^www\./, '')}
+                  </a>
                 </li>
               ))}
             </ul>
           </section>
         ))}
-        <section className="grid gap-x-14 gap-y-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
-          <h2 className="heading">Not included</h2>
-          <p className="max-w-[70ch] leading-relaxed">
-            China&apos;s second database (CNNVD), Russia (BDU) and South Korea (KNVD) don&apos;t offer a feed this site can read
-            reliably. Spain&apos;s INCIBE does, but its server is too slow to query. Suggestions are welcome on{' '}
-            <a href="https://github.com/jegly/globalcve/issues" className="link">GitHub</a>.
-          </p>
-        </section>
       </div>
     </>
   );

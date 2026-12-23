@@ -1,4 +1,4 @@
-import { cached, getJson, orNull } from '../http';
+import { cached, getJson, getText, mapLimit, orNull } from '../http';
 import { extractCves, isoDate, plainText, safeUrl, unique } from '../text';
 import { severityFromScore, severityFromWord, type SourceRecord } from '../types';
 
@@ -24,10 +24,11 @@ type RedHatDetail = {
 const REDHAT = 'https://access.redhat.com/hydra/rest/securitydata';
 const redHatUrl = (id: string) => `https://access.redhat.com/security/cve/${id}`;
 
-export function searchRedHat(pkg: string): Promise<SourceRecord[]> {
-  return cached(`redhat:q:${pkg}`, 1800, async () => {
+/** Newest first. Leave the package out to list everything. */
+export function searchRedHat(pkg?: string): Promise<SourceRecord[]> {
+  return cached(`redhat:q:${pkg ?? ''}`, 1800, async () => {
     const items = await getJson<RedHatItem[]>(
-      `${REDHAT}/cve.json?${new URLSearchParams({ package: pkg, per_page: '200' })}`,
+      `${REDHAT}/cve.json?${new URLSearchParams({ per_page: '200', ...(pkg && { package: pkg }) })}`,
     );
     return items.map((item) => ({
       id: item.CVE,
@@ -98,6 +99,7 @@ function gitHub(params: Record<string, string>): Promise<SourceRecord[]> {
   });
 }
 export const searchGitHub = (pkg: string) => gitHub({ affects: pkg });
+export const latestGitHub = () => gitHub({ type: 'reviewed', sort: 'published' });
 export const lookupGitHub = (id: string) => gitHub({ cve_id: id });
 
 type OsvEntry = {
@@ -139,6 +141,22 @@ export function searchOsv(name: string): Promise<SourceRecord[]> {
   });
 }
 
+/** OSV has no "newest" query, but its change log lists the latest edits first. */
+export function latestOsv(): Promise<SourceRecord[]> {
+  return cached('osv:latest', 1800, async () => {
+    const log = await getText('https://osv-vulnerabilities.storage.googleapis.com/modified_id.csv', {
+      headers: { Range: 'bytes=0-600000' },
+    });
+    // Skip the distributions, which repeat the same CVEs under their own IDs.
+    const wanted = new RegExp(`^(CVE-${new Date().getUTCFullYear()}|GHSA|GO|PYSEC|RUSTSEC)-`);
+    const ids = unique(log.split('\n').slice(0, -1).map((line) => line.split('/').pop())).filter((id) => wanted.test(id));
+    const entries = await mapLimit(ids.slice(0, 150), 15, (id) =>
+      getJson<OsvEntry>(`https://api.osv.dev/v1/vulns/${id}`).catch(() => null),
+    );
+    return entries.filter((v) => v !== null && !v.withdrawn).map((v) => toOsvRecord(v!));
+  });
+}
+
 /** Debian and Ubuntu publish their trackers through OSV under prefixed IDs. */
 export function lookupOsv(id: string): Promise<SourceRecord[]> {
   return cached(`osv:id:${id}`, 3600, async () => {
@@ -176,10 +194,11 @@ const toMsrcRecord = (item: MsrcItem): SourceRecord => ({
   affected: item.tag ? [`Microsoft ${item.tag}`] : [],
 });
 
-export function searchMsrc(keyword: string): Promise<SourceRecord[]> {
-  return cached(`msrc:q:${keyword}`, 1800, async () => {
+/** Newest first. Leave the keyword out to list everything. */
+export function searchMsrc(keyword?: string): Promise<SourceRecord[]> {
+  return cached(`msrc:q:${keyword ?? ''}`, 1800, async () => {
     const params = new URLSearchParams({
-      $filter: `contains(cveTitle,'${keyword.replaceAll("'", "''")}')`,
+      ...(keyword && { $filter: `contains(cveTitle,'${keyword.replaceAll("'", "''")}')` }),
       $orderby: 'releaseDate desc',
       $top: '200',
     });

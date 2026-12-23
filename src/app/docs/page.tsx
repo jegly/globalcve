@@ -5,9 +5,9 @@ import Band from '../components/Band';
 export const metadata: Metadata = { title: 'API' };
 
 const PARAMS = [
-  ['query', 'A CVE ID or search words. Required.'],
+  ['query', 'A CVE ID or search words. Leave it out to list the newest.'],
   ['severity', 'critical, high, medium, low or unknown'],
-  ['source', 'A source ID, such as NVD, CNVD, CERT-FR or QUALCOMM'],
+  ['source', 'A source ID, such as ANDROID, CHROME, NVD or CNVD'],
   ['isKev', 'true for CVEs in the CISA KEV catalog only'],
   ['hasExploit', 'true for CVEs with an ExploitDB entry only'],
   ['within', 'Published in the last this many days'],
@@ -43,16 +43,12 @@ const Code = ({ children }: { children: string }) => (
 export default function DocsPage() {
   return (
     <>
-      <Band title="API">
-        <p className="max-w-[65ch] text-lg leading-relaxed">
-          Two read-only JSON endpoints, no key needed. Please run your own copy for anything automated: every request here fans
-          out to public services with strict rate limits.
-        </p>
-      </Band>
+      <Band title="API" />
       <div className="wrap mt-12 space-y-14 leading-relaxed">
         <section className="max-w-3xl space-y-4">
           <h2 className="heading">Search</h2>
-          <Code>GET /api/cves?query=openssl&amp;severity=high</Code>
+          <Code>{`GET /api/cves?query=openssl&severity=high
+GET /api/cves?source=ANDROID`}</Code>
           <Table rows={PARAMS} />
           <p>Searches on this site and in the API use the same syntax:</p>
           <Table rows={SYNTAX} />

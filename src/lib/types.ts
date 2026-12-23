@@ -22,6 +22,8 @@ export type Advisory = {
   id: string;
   source: string;
   title: string;
+  /** English version of the title, when the original is in another language. */
+  titleEn?: string;
   url: string;
   published: string | null;
   severity: Severity;
@@ -45,6 +47,8 @@ export type Vulnerability = {
   severity: Severity;
   score: number | null;
   published: string | null;
+  /** When browsing a source that lists CVEs some time after publication: when it did. */
+  listed?: string;
   /** Highest-priority source, kept for API compatibility. */
   source: string;
   sources: { source: string; url: string }[];

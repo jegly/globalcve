@@ -8,6 +8,8 @@ type Feed = {
   /** Advisory number, when it isn't simply the last part of the link. */
   id?: RegExp;
   severity?: (item: string) => Severity;
+  /** For feeds whose titles say too little on their own. */
+  title?: (title: string) => string;
   /** For feeds that leave CVE IDs out of the RSS: the machine-readable version of an advisory. */
   detail?: (id: string) => string;
 };
@@ -42,6 +44,13 @@ const FEEDS: Feed[] = [
   { source: 'CERT-SE', url: 'https://www.cert.se/feed.rss' },
   { source: 'CERT-EU', url: 'https://cert.europa.eu/publications/security-advisories-rss', id: /\b\d{4}-\d{3}\b/ },
   { source: 'HKCERT', url: 'https://www.hkcert.org/getrss/security-bulletin' },
+  { source: 'CHROME', url: 'https://chromereleases.googleblog.com/feeds/posts/default/-/Stable%20updates?max-results=30' },
+  {
+    source: 'GOOGLE',
+    url: 'https://cloud.google.com/feeds/google-cloud-security-bulletins.xml',
+    id: /GCP-\d{4}-\d+/,
+    title: (title) => `Google Cloud security bulletin ${title}`,
+  },
   {
     source: 'CISCO',
     url: 'https://sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml',
@@ -58,17 +67,24 @@ function tag(item: string, ...names: string[]): string {
   return '';
 }
 
+/** Atom entries can link to comments and other formats too. The page itself is the "alternate" link. */
+function atomLink(item: string): string {
+  const links = item.match(/<link [^>]*>/g) ?? [];
+  const link = links.find((l) => /rel=["']alternate/.test(l)) ?? links[0];
+  return link?.match(/href=["']([^"']+)/)?.[1] ?? '';
+}
+
 export function parseFeed(xml: string, feed: Feed): Advisory[] {
   const items = xml.match(/<(item|entry)[ >][\s\S]*?<\/\1>/g) ?? [];
   return items.flatMap((item) => {
-    const url = safeUrl(tag(item, 'link') || decodeEntities(item.match(/<link [^>]*href="([^"]+)"/)?.[1] ?? ''));
+    const url = safeUrl(tag(item, 'link') || decodeEntities(atomLink(item)));
     const title = plainText(tag(item, 'title'));
     if (!url || !title) return [];
     const slug = new URL(url).pathname.split('/').filter(Boolean).pop() ?? url;
     return {
       id: (feed.id && item.match(feed.id)?.[0]) ?? slug,
       source: feed.source,
-      title,
+      title: feed.title?.(title) ?? title,
       url,
       published: isoDate(tag(item, 'pubDate', 'dc:date', 'published', 'updated')),
       severity: feed.severity?.(item) ?? 'UNKNOWN',
@@ -225,6 +241,17 @@ export const ADVISORY_LOADERS: AdvisoryLoader[] = [
           'ANDROID',
           (year, month) => `https://source.android.com/docs/security/bulletin/${year}/${month.toISOString().slice(0, 10)}`,
           'Android Security Bulletin',
+        ),
+      ),
+  },
+  {
+    source: 'GOOGLE',
+    load: () =>
+      cached('adv:PIXEL', 21_600, () =>
+        loadMonthly(
+          'GOOGLE',
+          (year, month) => `https://source.android.com/docs/security/bulletin/pixel/${year}/${month.toISOString().slice(0, 10)}`,
+          'Pixel Update Bulletin',
         ),
       ),
   },

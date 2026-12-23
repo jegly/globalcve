@@ -1,18 +1,19 @@
 import { getEpss } from './epss';
 import { getExploits } from './exploitdb';
-import { cached, HttpError, withDeadline } from './http';
+import { cached, HttpError, mapLimit, withDeadline } from './http';
 import { getKev, type KevEntry } from './kev';
 import { CVE_ID, matches, parseQuery, upstreamKeywords } from './query';
 import { ADVISORY_LOADERS, lookupCnvd } from './sources/advisories';
-import { lookupCveOrg } from './sources/cveorg';
-import { searchEuvd, searchPublisher } from './sources/euvd';
-import { warningRegions } from './sources/meta';
+import { fetchCveOrg, lookupCveOrg } from './sources/cveorg';
+import { latestEuvd, searchEuvd, searchPublisher } from './sources/euvd';
+import { sourceMeta, warningRegions } from './sources/meta';
 import { latestNvd, lookupNvd, searchNvd } from './sources/nvd';
 import { PUBLISHERS } from './sources/publishers';
 import {
-  isPackageName, lookupGitHub, lookupMsrc, lookupOsv, lookupRedHat, searchGitHub, searchMsrc, searchOsv, searchRedHat,
+  isPackageName, latestGitHub, latestOsv, lookupGitHub, lookupMsrc, lookupOsv, lookupRedHat, searchGitHub, searchMsrc, searchOsv, searchRedHat,
 } from './sources/vendors';
 import { unique } from './text';
+import { toEnglish } from './translate';
 import type { Advisory, Exploit, Severity, SourceRecord, SourceStatus, Vulnerability } from './types';
 
 /** Earlier sources win when they disagree on description, score or date. */
@@ -20,9 +21,11 @@ const PRIORITY = ['NVD', 'CVE.ORG', 'CIRCL', 'EUVD', 'GITHUB', 'REDHAT', 'MSRC',
 const rank = (source: string) => (PRIORITY.indexOf(source) + 1 || 99);
 
 const ADVISORY_DEADLINE = 6_000;
+const BROWSE_DAYS = 7;
+const BROWSE_LIMIT = 150;
 
 type Loaded = { records: SourceRecord[]; available?: number };
-export type SearchResult = { vulnerabilities: Vulnerability[]; advisories: Advisory[]; sources: SourceStatus[] };
+export type SearchResult = { vulnerabilities: Vulnerability[]; advisories: Advisory[]; sources: SourceStatus[]; /** Set when the results only go back this many days. */ days?: number };
 
 function describeError(err: unknown): string {
   if ((err as Error)?.name === 'TimeoutError') return 'too slow';
@@ -53,14 +56,20 @@ async function attempt<T>(
   }
 }
 
+function translate(advisory: Advisory): Advisory {
+  const language = sourceMeta(advisory.source)?.language;
+  const titleEn = language && toEnglish(advisory.title, language);
+  return titleEn ? { ...advisory, titleEn } : advisory;
+}
+
 /** Returns every advisory, since they also annotate CVEs, but counts only the ones wanted. */
-async function loadAdvisories(statuses: SourceStatus[], wanted: (a: Advisory) => boolean): Promise<Advisory[]> {
+async function loadAdvisories(statuses: SourceStatus[], wanted: (a: Advisory) => boolean, waitFor?: string): Promise<Advisory[]> {
   const lists = await Promise.all(
     ADVISORY_LOADERS.map(({ source, load }) =>
-      attempt(source, statuses, () => withDeadline(load(), ADVISORY_DEADLINE), [], (list) => list.filter(wanted).length),
+      attempt(source, statuses, () => withDeadline(load(), source === waitFor ? 25_000 : ADVISORY_DEADLINE), [], (list) => list.filter(wanted).length),
     ),
   );
-  return lists.flat().sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''));
+  return lists.flat().map(translate).sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''));
 }
 
 const kevRecord = (entry: KevEntry): SourceRecord => ({
@@ -169,7 +178,7 @@ function lookup(id: string): Promise<SearchResult> {
       loadKev(sources),
       loadExploits(sources),
       loadAdvisories(sources, mentions),
-      lookupCnvd(id).catch(() => []),
+      lookupCnvd(id).then((list) => list.map(translate), () => []),
       one('NVD', () => lookupNvd(id)),
       one('CVE.ORG', () => lookupCveOrg(id)),
       one('EUVD', () => searchEuvd(id)),
@@ -197,7 +206,7 @@ function keywordSearch(query: string): Promise<SearchResult> {
     const terms = [...parsed.all, ...parsed.any.flat()].flatMap((t) => t.split(/\s+/));
     const vendors = PUBLISHERS.filter((p) => p.words.some((w) => terms.includes(w))).slice(0, 2);
     const packages = keywords.filter(isPackageName);
-    const wanted = (a: Advisory) => matches([a.id, a.title, ...a.products, ...a.cves].join(' '), parsed);
+    const wanted = (a: Advisory) => matches([a.id, a.title, a.titleEn, ...a.products, ...a.cves].join(' '), parsed);
     const relevant = (r: SourceRecord) => matches([r.id, r.description, ...(r.affected ?? []), ...(r.keywords ?? [])].join(' '), parsed);
 
     const run = (source: string, terms: string[], fn: (term: string) => Promise<Loaded>) =>
@@ -234,6 +243,78 @@ function keywordSearch(query: string): Promise<SearchResult> {
     ]);
     const records = [...loaded.flatMap((l) => l.records), ...[...kev.values()].map(kevRecord).filter(relevant)];
     return finish(merge(records, kev, exploits, advisories), advisories.filter(wanted), sources);
+  });
+}
+
+/** The newest records from sources that can list them. */
+const NEWEST: Record<string, () => Promise<Loaded>> = {
+  NVD: () => latestNvd(BROWSE_DAYS),
+  EUVD: latestEuvd,
+  MSRC: async () => ({ records: await searchMsrc() }),
+  REDHAT: async () => ({ records: await searchRedHat() }),
+  GITHUB: async () => ({ records: await latestGitHub() }),
+  OSV: async () => ({ records: await latestOsv() }),
+  ...Object.fromEntries(PUBLISHERS.map((p) => [p.id, async () => ({ records: await searchPublisher(p) })])),
+};
+
+/** CVE records for IDs that a bulletin or catalog mentions. Those that don't load in time are listed without details. */
+async function describe(ids: string[]): Promise<SourceRecord[]> {
+  const stop = Date.now() + 15_000;
+  const found = await mapLimit(ids, 15, async (id): Promise<SourceRecord[]> => {
+    const records = Date.now() < stop ? await fetchCveOrg(id).catch(() => []) : [];
+    return records.length ? records : [{ id, source: 'CVE.ORG', url: `https://www.cve.org/CVERecord?id=${id}` }];
+  });
+  return found.flat();
+}
+
+/** The newest CVEs from one source, or from NVD when none is given. No search words needed. */
+export async function browse(source: string | null): Promise<SearchResult> {
+  if (!source) return { ...(await latest(BROWSE_DAYS)), days: BROWSE_DAYS };
+  const meta = sourceMeta(source);
+  if (!meta?.browsable) throw new QueryError(meta ? `${meta.name} can only be searched by CVE ID.` : 'Unknown source.');
+
+  return cached(`browse:${source}`, ttl, async () => {
+    const sources: SourceStatus[] = [];
+    const own = (a: Advisory) => a.source === source;
+    const newest = NEWEST[source];
+    const [kev, exploits, advisories, loaded] = await Promise.all([
+      loadKev(sources),
+      loadExploits(sources),
+      loadAdvisories(sources, own, source),
+      newest ? attempt<Loaded>(source, sources, newest, { records: [] }, (r) => countIds(r.records)) : { records: [] },
+    ]);
+
+    /** When this source listed each CVE. */
+    const listed = new Map<string, string>();
+    const list = (id: string, date: string | null) => {
+      if (date && date > (listed.get(id) ?? '')) listed.set(id, date);
+    };
+    if (source === 'KEV') for (const entry of kev.values()) list(entry.cveID, entry.dateAdded);
+    else if (source === 'EXPLOITDB') for (const [id, found] of exploits) for (const e of found) list(id, e.published);
+    else for (const a of advisories.filter(own)) for (const id of a.cves) list(id, a.published);
+
+    const have = new Set(loaded.records.map((r) => r.id));
+    const ids = [...listed]
+      .filter(([id]) => !have.has(id))
+      .sort(([, a], [, b]) => b.localeCompare(a))
+      .slice(0, BROWSE_LIMIT)
+      .map(([id]) => id);
+    // Some sources leave the score out. Look it up for the newest, which are the ones people see first.
+    const scored = new Set(loaded.records.filter((r) => r.severity && r.severity !== 'UNKNOWN').map((r) => r.id));
+    const unscored = loaded.records
+      .filter((r) => CVE_ID.test(r.id) && !scored.has(r.id))
+      .sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''));
+    const lookups = [...ids, ...unique(unscored.map((r) => r.id)).slice(0, 50)];
+    const records = [...loaded.records, ...(await describe(lookups))];
+    if (source === 'KEV') records.push(...ids.map((id) => kevRecord(kev.get(id)!)));
+
+    const found = finish(merge(records, kev, exploits, advisories), advisories.filter(own), sources);
+    if (!newest) {
+      for (const v of found.vulnerabilities) v.listed = listed.get(v.id);
+      const status = found.sources.find((s) => s.source === source);
+      if (status?.ok && listed.size > ids.length) Object.assign(status, { count: ids.length, available: listed.size });
+    }
+    return found;
   });
 }
 
