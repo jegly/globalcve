@@ -1,26 +1,64 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ground: light-dark(#ffffff, #14161a);
+  --color-panel: light-dark(#f3f4f6, #1e2126);
+  --color-line: light-dark(#d9dce1, #33373f);
+  --color-ink: light-dark(#14161a, #eceef1);
+  --color-muted: light-dark(#5a616c, #a0a7b2);
+  --color-alarm: light-dark(#b8141b, #ff8a86);
+  /* The header keeps these in both modes. */
+  --color-signal: #ffd21f;
+  --color-coal: #14161a;
+  --color-critical: #c4161c;
+  --color-high: #ff8b3d;
+  --color-medium: #f5cf3b;
+  --color-low: #9ccbf2;
+  --color-unknown: #b4bac3;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light dark;
+    background: var(--color-ground);
+    color: var(--color-ink);
+  }
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  button,
+  select {
+    cursor: pointer;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+  .band {
+    @apply bg-signal text-coal;
+    color-scheme: light;
+  }
+  .title {
+    @apply text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl;
+    font-stretch: 112%;
+  }
+  .heading {
+    @apply text-xl font-bold;
+    font-stretch: 108%;
+  }
+  .button-quiet {
+    @apply h-10 rounded-sm bg-panel px-4 text-sm font-semibold hover:bg-line disabled:opacity-50;
+  }
+  .link {
+    @apply underline decoration-1 underline-offset-3;
+  }
 }

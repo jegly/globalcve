@@ -1,30 +1,40 @@
-# Contributing to GlobalCVE
+# Contributing
 
-Thanks for your interest in contributing to GlobalCVE! We're building a fast, modular, open-source vulnerability intelligence platform — and we’d love your help. To set up your local environment: 1. Clone the repo: `git clone https://github.com/globalcve/globalcve.git` 2. Navigate into the folder: `cd globalcve` 3. Install dependencies: `npm install` 4. Start the server: `npm run dev` 5. Make your changes in a new branch, then submit a pull request with a clear description.
+Fork the repo, make your change on a branch and open a pull request. Before you do, run:
 
-## What You Can Work On
-- Add new vulnerability feeders (CSAF, GSD, GitHub Advisory, etc.)
-- Improve frontend UI or mobile responsiveness
-- Patch backend enrichment logic (e.g. ExploitDB, KEV, stats)
-- Fix bugs or improve performance
-- Help with documentation or onboarding
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-## Help Wanted: Testing Repo
-We also maintain a separate repo for experimental development: **Testing** — (many new features / sources). This repo includes 40+ additional CVE sources not yet merged into the main branch. It needs work — especially around source integration, enrichment logic, and UI consistency. If you're interested in helping:
-- Merge feeders from testing into the main branch
-- Improve modularity and fallback logic
-- Help stabilize testing for future release
+## Where things are
 
-The main repo is currently stable, but testing is where the action is. We’d really appreciate help there!
+| Path | What's in it |
+| --- | --- |
+| `src/lib/sources/` | One module per kind of source |
+| `src/lib/sources/meta.ts` | Name, country and link for each source |
+| `src/lib/search.ts` | Queries the sources and merges their answers |
+| `src/lib/query.ts` | Search syntax |
+| `src/lib/http.ts` | Fetching, timeouts and caching |
+| `src/app/` | Pages, components and API routes |
 
-## Coding Standards
-- Use atomic commits and descriptive messages
-- Follow existing file structure and naming conventions
-- Avoid manual test data — use live sources only
-- Run `npm run lint` before submitting PRs
-- Keep enrichment logic modular and reproducible
+## Adding a CERT or vendor feed
 
-## Licensing & Ethics
-GlobalCVE is open-source and community-first.
+If it publishes RSS or Atom:
 
+1. Add its URL to `FEEDS` in `src/lib/sources/advisories.ts`.
+2. Add its name and country to `src/lib/sources/meta.ts`.
 
+CVE IDs are picked out of each item automatically. If the feed leaves them out but has a machine-readable page per advisory, set `detail`, as CERT-FR and NCSC-NL do.
+
+## Adding a vendor that has no feed
+
+If the vendor publishes its own CVE records, add it to `src/lib/sources/publishers.ts` with the address NVD lists as the record's source and its name in ENISA's database, then add it to `meta.ts`.
+
+## Adding a searchable API
+
+Write a function that takes a search term and returns `SourceRecord[]`, using `vendors.ts` as a guide, then call it from `keywordSearch` and `lookup` in `search.ts`. Let errors throw: `search.ts` catches them and reports the source as unavailable.
+
+Please don't make up data. If a source gives no severity or date, leave it empty.

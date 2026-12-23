@@ -1,31 +1,36 @@
-# GlobalCVE API Docs
+# API
 
-This page documents how to query CVE data, filter by severity, and integrate with your tools.
+Two read-only JSON endpoints. Neither needs a key.
 
-🚀 **Getting Started**  
-Our API supports RESTful endpoints for CVE search, filtering, and metadata enrichment. Authentication is optional for public queries.
+## `GET /api/cves`
 
-⚠️ **API Usage Notice**  
-The GlobalCVE API is designed for local deployment only. Due to strict security settings and rate-limit concerns on the public site (globalcve.xyz), direct API access is not available from the hosted frontend.
+| Parameter | Meaning |
+| --- | --- |
+| `query` | A CVE ID or search words. Required. |
+| `severity` | `critical`, `high`, `medium`, `low` or `unknown` |
+| `source` | A source ID, such as `NVD`, `CNVD`, `CERT-FR` or `QUALCOMM` |
+| `isKev` | `true` for CVEs in the CISA KEV catalog only |
+| `hasExploit` | `true` for CVEs with an ExploitDB entry only |
+| `within` | Published in the last this many days |
+| `startDate`, `endDate` | Publication date range, as ISO dates |
+| `sort` | `newest` (default), `oldest` or `score` |
+| `limit`, `startIndex` | Page size (50 by default, 100 at most) and offset |
 
-✅ **How to Use the API**  
-1. Clone the repository
-2. Run the project locally: `npm run dev`
-3. Access the API via `http://localhost:3000/api/cves?query=...`
+## `GET /api/latest-cves`
 
-🔐 **Why This Matters**  
-GlobalCVE prioritizes security and performance. Hosting the API publicly would expose it to abuse, scraping, and potential denial-of-service risks. For contributors and developers, local deployment offers:
-- Full access to all query parameters
-- Reliable testing and debugging
-- No external throttling or middleware interference
-- Easy to deploy in a Docker container
+CVEs published in the last 1, 3 or 7 `days`. The filters above work here too.
 
-📌 This note applies to both the GitHub API documentation and the live site docs. Please ensure you run the API locally for full functionality.
+## Search syntax
 
-🔍 **Example Endpoint**  
-`GET /api/cves?query=openssl&severity=high`  
-Returns CVEs matching "openssl" with high severity.
+| Query | Finds |
+| --- | --- |
+| `openssl heap` | Both words |
+| `"buffer overflow"` | The exact phrase |
+| `nginx\|apache` | Either word |
+| `linux -android` | The first word without the second |
 
-📦 **Coming Soon**
-- Vendor-specific filters (available in testing)
-- Export formats (JSON, CSV 
+## Reading the response
+
+`results` holds the CVEs, `total` the number that matched, and `advisories` the related CERT and vendor bulletins.
+
+`sources` lists every source that was asked. One with `"ok": false` didn't answer, so its data is missing from the results.
