@@ -2,7 +2,7 @@
 
 Search for a vulnerability once and see what the US and EU databases, vendors and national CERTs each say about it.
 
-Live at [globalcve.xyz](https://globalcve.xyz).
+Live at [globalcve.vercel.app](https://globalcve.vercel.app).
 
 ![Home page listing the CVEs that the most countries have warned about](docs/assets/home.jpg)
 
@@ -13,7 +13,7 @@ Live at [globalcve.xyz](https://globalcve.xyz).
 - Matches CVEs to warnings from national agencies in China, Japan, Germany, France, the Netherlands, Italy, Poland, Sweden, Canada and Hong Kong.
 - Tells you when a source didn't answer, so you know the results are incomplete.
 
-There is also a feed of the [latest CVEs](https://globalcve.xyz/latest), a [dashboard](https://globalcve.xyz/dashboard) and a JSON API.
+There is also a feed of the [latest CVEs](https://globalcve.vercel.app/latest), a [dashboard](https://globalcve.vercel.app/dashboard) and a JSON API.
 
 ## Running it
 

@@ -9,7 +9,7 @@ const description =
   'Search NVD, the EU vulnerability database, CISA KEV, vendor advisories and national CERT bulletins in one place.';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://globalcve.xyz'),
+  metadataBase: new URL('https://globalcve.vercel.app'),
   title: { default: title, template: '%s | GlobalCVE' },
   description,
   icons: { icon: '/globalcve-favicon.ico' },
