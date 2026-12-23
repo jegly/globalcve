@@ -6,9 +6,9 @@ Two read-only JSON endpoints. Neither needs a key.
 
 | Parameter | Meaning |
 | --- | --- |
-| `query` | A CVE ID or search words. Required. |
+| `query` | A CVE ID or search words. Leave it out to list the newest CVEs. |
 | `severity` | `critical`, `high`, `medium`, `low` or `unknown` |
-| `source` | A source ID, such as `NVD`, `CNVD`, `CERT-FR` or `QUALCOMM` |
+| `source` | A source ID, such as `ANDROID`, `CHROME`, `NVD` or `CNVD` |
 | `isKev` | `true` for CVEs in the CISA KEV catalog only |
 | `hasExploit` | `true` for CVEs with an ExploitDB entry only |
 | `within` | Published in the last this many days |
@@ -31,6 +31,6 @@ CVEs published in the last 1, 3 or 7 `days`. The filters above work here too.
 
 ## Reading the response
 
-`results` holds the CVEs, `total` the number that matched, and `advisories` the related CERT and vendor bulletins.
+`results` holds the CVEs, `total` the number that matched, and `advisories` the related CERT and vendor bulletins. Where a bulletin isn't in English, `titleEn` has a translated title.
 
 `sources` lists every source that was asked. One with `"ok": false` didn't answer, so its data is missing from the results.

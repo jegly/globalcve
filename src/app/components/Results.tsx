@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { ListResponse } from '@/lib/respond';
 import AdvisoryList from './AdvisoryList';
+import { useText } from './Language';
 import SourceNotes from './SourceNotes';
 import VulnerabilityList from './VulnerabilityList';
 
@@ -15,6 +16,7 @@ async function load(url: string, signal?: AbortSignal): Promise<ListResponse> {
 
 /** Shows one API query. Give it a key of the URL so a new query starts clean. */
 export default function Results({ url }: { url: string }) {
+  const { language, t } = useText();
   const [data, setData] = useState<ListResponse | null>(null);
   const [error, setError] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
@@ -51,41 +53,38 @@ export default function Results({ url }: { url: string }) {
   const problem = error && (
     <p role="alert" className="flex flex-wrap items-center gap-4 py-4 text-sm">
       {error}
-      <button onClick={retry} className="button-quiet">Try again</button>
+      <button onClick={retry} className="button-quiet">{t('tryAgain')}</button>
     </p>
   );
   if (!data) {
-    return problem || <p role="status" className="py-10 text-sm text-muted">Asking each source. New searches usually take a few seconds.</p>;
+    return problem || <p role="status" className="py-10 text-sm text-muted">{t('loading')}</p>;
   }
 
   return (
     <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
       <section className="min-w-0 space-y-4">
         <h2 className="heading">
-          {data.total.toLocaleString('en')} {data.total === 1 ? 'vulnerability' : 'vulnerabilities'}
+          {t('vulnerabilities')} <span className="font-normal text-muted">{data.total.toLocaleString(language)}</span>
+          {data.days === 7 && <span className="ml-3 text-sm font-normal text-muted">{t('date.7')}</span>}
         </h2>
         <SourceNotes sources={data.sources} />
         {data.results.length > 0 ? (
           <VulnerabilityList items={data.results} />
         ) : (
-          data.sources.every((s) => s.ok) && <p className="text-muted">Nothing matched. Try fewer words or remove a filter.</p>
+          data.sources.every((s) => s.ok) && <p className="text-muted">{t('none')}</p>
         )}
         {problem}
         {data.results.length < data.total && !error && (
           <button onClick={loadMore} disabled={loadingMore} className="button-quiet">
-            {loadingMore ? 'Loading' : 'Show more'}
+            {t(loadingMore ? 'loading' : 'showMore')}
           </button>
         )}
       </section>
       <aside className="min-w-0 space-y-4">
         <h2 className="heading">
-          Advisories <span className="font-normal text-muted">{data.advisoryTotal}</span>
+          {t('advisories')} <span className="font-normal text-muted">{data.advisoryTotal.toLocaleString(language)}</span>
         </h2>
-        {data.advisories.length > 0 ? (
-          <AdvisoryList items={data.advisories} />
-        ) : (
-          <p className="text-sm text-muted">No recent CERT or vendor bulletins match.</p>
-        )}
+        {data.advisories.length > 0 ? <AdvisoryList items={data.advisories} /> : <p className="text-sm text-muted">{t('none')}</p>}
       </aside>
     </div>
   );

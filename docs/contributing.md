@@ -17,6 +17,8 @@ npm run build
 | `src/lib/sources/meta.ts` | Name, country and link for each source |
 | `src/lib/search.ts` | Queries the sources and merges their answers |
 | `src/lib/query.ts` | Search syntax |
+| `src/lib/translate.ts` | English versions of bulletin titles |
+| `src/lib/i18n.ts` | Site text in each language |
 | `src/lib/http.ts` | Fetching, timeouts and caching |
 | `src/app/` | Pages, components and API routes |
 
@@ -26,6 +28,8 @@ If it publishes RSS or Atom:
 
 1. Add its URL to `FEEDS` in `src/lib/sources/advisories.ts`.
 2. Add its name and country to `src/lib/sources/meta.ts`.
+
+If its titles aren't in English, set `language` in `meta.ts` and add its usual phrases to `src/lib/translate.ts`.
 
 CVE IDs are picked out of each item automatically. If the feed leaves them out but has a machine-readable page per advisory, set `detail`, as CERT-FR and NCSC-NL do.
 

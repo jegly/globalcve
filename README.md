@@ -4,14 +4,15 @@ Search for a vulnerability once and see what the US and EU databases, vendors an
 
 Live at [globalcve.vercel.app](https://globalcve.vercel.app).
 
-![Home page listing the CVEs that the most countries have warned about](docs/assets/home.jpg)
+![Home page with source shortcuts and trending CVEs](docs/assets/home.jpg)
 
 ## What it does
 
+- Pick a source, such as Android or Chrome, to see its newest CVEs. Or search by CVE ID, product or keyword.
 - Merges every source's entry for a CVE into one result, with a link back to each original.
 - Shows which CVEs are being exploited (CISA KEV), have a public exploit (ExploitDB), or are likely to be exploited soon (EPSS).
-- Matches CVEs to warnings from national agencies in China, Japan, Germany, France, the Netherlands, Italy, Poland, Sweden, Canada and Hong Kong.
-- Tells you when a source didn't answer, so you know the results are incomplete.
+- Shows which countries have issued a warning, with bulletin titles translated into English.
+- Comes in English, German, French, Spanish, Italian, Chinese and Japanese, in light and dark. CVE descriptions stay in English.
 
 There is also a feed of the [latest CVEs](https://globalcve.vercel.app/latest), a [dashboard](https://globalcve.vercel.app/dashboard) and a JSON API.
 
@@ -39,15 +40,17 @@ Then open http://localhost:3000. It works without any keys, but both of these ra
 | --- | --- |
 | Databases | NVD, EUVD, CVE.org, with CIRCL as its fallback |
 | National agencies | CNVD (China), JVN (Japan), CERT-Bund (Germany), CERT-FR (France), NCSC-NL (Netherlands), CSIRT Italia, CERT Polska, CERT-SE (Sweden), CERT-EU, Canadian Centre for Cyber Security, HKCERT (Hong Kong) |
-| Phones and hardware | Apple, Android, Samsung, Huawei, Lenovo, Qualcomm, MediaTek, Unisoc, Intel, AMD, NVIDIA |
+| Google | Android, Chrome and Chromium, Google Cloud, Pixel, Mandiant |
+| Phones and hardware | Apple, Samsung, Huawei, Lenovo, Qualcomm, MediaTek, Unisoc, Intel, AMD, NVIDIA |
 | Other vendors and packages | Red Hat, Microsoft, Cisco, GitHub Advisories, OSV (includes Debian and Ubuntu) |
 | Exploitation | CISA KEV, ExploitDB, EPSS |
 
 Some limits to know about:
 
 - Bulletins come from feeds that mostly carry recent items, so older CVEs may not show who warned about them.
-- CNVD blocks automated access, so its entries come from the copy kept by [CIRCL](https://cve.circl.lu). Titles are in Chinese.
-- Most phone and hardware makers have no feed. Their entries are the CVE records they publish themselves, read from NVD and ENISA. Apple, Android and MediaTek bulletins are read too.
+- CNVD blocks automated access, so its entries come from the copy kept by [CIRCL](https://cve.circl.lu).
+- Most phone and hardware makers have no feed. Their entries are the CVE records they publish themselves, read from NVD and ENISA. Apple, Google and MediaTek bulletins are read too.
+- Bulletin titles are translated with a phrase list in `src/lib/translate.ts`, not a translation service. Titles it doesn't recognise are shown in the original language.
 - For very broad searches, only the newest 2,000 NVD matches are loaded. The page says so when that happens.
 - ExploitDB is a copy in `data/exploitdb`, not a live feed. To update it, replace `files_exploits.csv` with the [current one](https://gitlab.com/exploit-database/exploitdb).
 - China's second database (CNNVD), Russia's BDU and South Korea's KNVD have no feed that can be read reliably. Spain's INCIBE is too slow to query.
@@ -56,6 +59,7 @@ Some limits to know about:
 
 ```
 GET /api/cves?query=openssl&severity=high
+GET /api/cves?source=ANDROID
 GET /api/latest-cves?days=3&sort=score
 ```
 
