@@ -8,7 +8,7 @@ Two read-only JSON endpoints. Neither needs a key.
 | --- | --- |
 | `query` | A CVE ID or search words. Required. |
 | `severity` | `critical`, `high`, `medium`, `low` or `unknown` |
-| `source` | A source ID, such as `NVD`, `EUVD`, `CERT-FR` or `REDHAT` |
+| `source` | A source ID, such as `NVD`, `CNVD`, `CERT-FR` or `QUALCOMM` |
 | `isKev` | `true` for CVEs in the CISA KEV catalog only |
 | `hasExploit` | `true` for CVEs with an ExploitDB entry only |
 | `within` | Published in the last this many days |

@@ -53,17 +53,31 @@ export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 export class HttpError extends Error {
-  constructor(public status: number) {
+  status: number;
+  constructor(status: number) {
     super(`HTTP ${status}`);
+    this.status = status;
   }
 }
 
 type Options = RequestInit & { timeout?: number };
 
+/** Waits before each new try after a dropped connection. NVD drops several in a row at times. */
+const RETRY_DELAYS = [500, 1500, 4000];
+
 async function request(url: string, { timeout = 12_000, ...init }: Options): Promise<Response> {
-  const res = await fetch(url, { ...init, cache: 'no-store', signal: AbortSignal.timeout(timeout) });
-  if (!res.ok) throw new HttpError(res.status);
-  return res;
+  const signal = AbortSignal.timeout(timeout);
+  for (let tries = 0; ; tries++) {
+    try {
+      const res = await fetch(url, { ...init, cache: 'no-store', signal });
+      if (!res.ok) throw new HttpError(res.status);
+      return res;
+    } catch (err) {
+      // fetch throws a TypeError when the connection fails. Anything else is a real answer.
+      if (!(err instanceof TypeError) || tries >= RETRY_DELAYS.length) throw err;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[tries]));
+    }
+  }
 }
 
 export async function getJson<T>(url: string, options: Options = {}): Promise<T> {

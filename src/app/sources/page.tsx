@@ -1,42 +1,53 @@
 import type { Metadata } from 'next';
-import { SOURCES, type SourceMeta } from '@/lib/sources/meta';
+import { REGIONS, SOURCES, type SourceMeta } from '@/lib/sources/meta';
+import Band from '../components/Band';
 
 export const metadata: Metadata = { title: 'Sources' };
 
 const GROUPS: [SourceMeta['kind'], string, string][] = [
+  ['cert', 'Countries and regions', 'Recent bulletins, matched to CVEs by ID. Titles stay in their original language.'],
   ['database', 'Vulnerability databases', 'Searched live for every query.'],
-  ['cert', 'National and regional CERTs', 'Recent bulletins, matched to CVEs by ID. Titles stay in their original language.'],
-  ['vendor', 'Vendors and ecosystems', 'Searched live, except Cisco, which is a feed of recent advisories.'],
+  ['vendor', 'Vendors and ecosystems', 'A mix of live searches, bulletins, and CVE records the vendor wrote itself.'],
   ['enrichment', 'Exploitation data', 'Added to every CVE that has it.'],
 ];
 
+const place = (code: string | null) => REGIONS.find((r) => r.code === code)?.name ?? code;
+
 export default function SourcesPage() {
   return (
-    <div className="max-w-3xl space-y-10">
-      <h1 className="text-2xl font-semibold tracking-tight">Sources</h1>
-      {GROUPS.map(([kind, title, note]) => (
-        <section key={kind}>
-          <h2 className="font-semibold">{title}</h2>
-          <p className="mb-3 mt-0.5 text-sm text-muted">{note}</p>
-          <ul className="divide-y divide-line border-y border-line text-sm">
-            {SOURCES.filter((s) => s.kind === kind).map((s) => (
-              <li key={s.id} className="grid grid-cols-[2.5rem_1fr] gap-x-2 py-2.5 sm:grid-cols-[2.5rem_9rem_1fr]">
-                <span className="text-muted">{s.region}</span>
-                <a href={s.home} target="_blank" rel="noopener noreferrer" className="font-medium">{s.name}</a>
-                <span className="col-start-2 text-muted sm:col-start-auto">{s.about}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      <section className="space-y-2 text-sm leading-relaxed">
-        <h2 className="text-base font-semibold">Not included</h2>
-        <p className="text-muted">
-          China (CNNVD, CNVD), Russia (BDU) and South Korea (KNVD) run national databases too, but none currently offers a feed
-          this site can read reliably. Spain&apos;s INCIBE does, but its server is too slow to query. Suggestions are welcome on{' '}
-          <a href="https://github.com/jegly/globalcve/issues" className="text-ink underline underline-offset-3">GitHub</a>.
+    <>
+      <Band title="Sources">
+        <p className="max-w-[60ch] text-lg leading-relaxed">
+          {SOURCES.length} places this site reads from. When one doesn&apos;t answer, the results say so.
         </p>
-      </section>
-    </div>
+      </Band>
+      <div className="wrap mt-12 space-y-16">
+        {GROUPS.map(([kind, title, note]) => (
+          <section key={kind} className="grid gap-x-14 gap-y-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+            <div>
+              <h2 className="heading">{title}</h2>
+              <p className="mt-1 leading-relaxed text-muted">{note}</p>
+            </div>
+            <ul className="grid gap-x-10 sm:grid-cols-2">
+              {SOURCES.filter((s) => s.kind === kind).map((s) => (
+                <li key={s.id} className="border-t border-line py-3">
+                  <a href={s.home} target="_blank" rel="noopener noreferrer" className="font-bold">{s.name}</a>
+                  {kind === 'cert' && <span className="ml-3">{place(s.region)}</span>}
+                  <p className="text-[15px] text-muted">{s.about}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <section className="grid gap-x-14 gap-y-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <h2 className="heading">Not included</h2>
+          <p className="max-w-[70ch] leading-relaxed">
+            China&apos;s second database (CNNVD), Russia (BDU) and South Korea (KNVD) don&apos;t offer a feed this site can read
+            reliably. Spain&apos;s INCIBE does, but its server is too slow to query. Suggestions are welcome on{' '}
+            <a href="https://github.com/jegly/globalcve/issues" className="link">GitHub</a>.
+          </p>
+        </section>
+      </div>
+    </>
   );
 }

@@ -10,7 +10,7 @@ export default function SourceNotes({ sources }: { sources: SourceStatus[] }) {
     <div className="space-y-1 text-sm text-muted">
       {failed.length > 0 && (
         <p>
-          <span className="text-medium">Results may be incomplete.</span> No answer from{' '}
+          <span className="font-semibold text-ink">Results may be incomplete.</span> No answer from{' '}
           {failed.map((s) => `${sourceName(s.source)} (${s.error})`).join(', ')}.
         </p>
       )}

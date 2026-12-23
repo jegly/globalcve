@@ -1,24 +1,49 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { getKev } from '@/lib/kev';
-import { SOURCES } from '@/lib/sources/meta';
+import { mostWarned } from '@/lib/search';
+import Regions from './components/Regions';
 import SearchView from './components/SearchView';
-import { formatDate } from './components/Tags';
+import { Flag, formatDate, Score } from './components/Tags';
+
+export const maxDuration = 60;
+
+async function MostWarned() {
+  const items = (await mostWarned(10).catch(() => [])).filter((item) => item.regions.length > 0);
+  if (!items.length) return <p className="text-muted">No bulletins could be loaded just now.</p>;
+  return (
+    <ul className="divide-y divide-line border-y border-line">
+      {items.map((item) => (
+        <li key={item.id} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-3.5 lg:grid-cols-[3rem_minmax(0,1fr)_auto]">
+          <Score severity={item.severity} score={item.score} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-4">
+              <Link href={`/cve/${item.id}`} prefetch={false} className="font-bold tabular-nums">{item.id}</Link>
+              {item.exploited && <Flag title="In CISA's Known Exploited Vulnerabilities catalog">Exploited</Flag>}
+            </div>
+            <p className="line-clamp-2 text-[15px] leading-snug text-muted sm:line-clamp-1">{item.title}</p>
+          </div>
+          <div className="col-span-2 lg:col-span-1"><Regions codes={item.regions} /></div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 async function RecentlyExploited() {
   const kev = await getKev().catch(() => null);
   if (!kev) return null;
-  const newest = [...kev.values()].sort((a, b) => b.dateAdded.localeCompare(a.dateAdded)).slice(0, 8);
+  const newest = [...kev.values()].sort((a, b) => b.dateAdded.localeCompare(a.dateAdded)).slice(0, 9);
   return (
-    <section className="mt-14">
-      <h2 className="font-semibold">Recently exploited</h2>
-      <p className="mb-3 mt-0.5 text-sm text-muted">Newest additions to CISA&apos;s catalog of vulnerabilities used in real attacks</p>
-      <ul className="divide-y divide-line border-y border-line text-sm">
+    <section>
+      <h2 className="heading">Newly exploited</h2>
+      <p className="mb-5 mt-1 text-muted">The latest additions to CISA&apos;s catalog of vulnerabilities used in real attacks.</p>
+      <ul className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
         {newest.map((k) => (
-          <li key={k.cveID} className="grid gap-x-6 gap-y-0.5 py-2.5 sm:grid-cols-[10rem_1fr_auto]">
-            <Link href={`/cve/${k.cveID}`} prefetch={false} className="font-mono font-semibold">{k.cveID}</Link>
-            <span className="text-ink/85">{k.vulnerabilityName}</span>
-            <span className="text-muted">{formatDate(k.dateAdded)}</span>
+          <li key={k.cveID} className="border-t border-line py-3.5">
+            <Link href={`/cve/${k.cveID}`} prefetch={false} className="font-bold tabular-nums">{k.cveID}</Link>
+            <p className="mt-0.5 text-[15px] leading-snug">{k.vulnerabilityName}</p>
+            <p className="mt-1 text-[13px] text-muted">{formatDate(k.dateAdded)}</p>
           </li>
         ))}
       </ul>
@@ -28,26 +53,27 @@ async function RecentlyExploited() {
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const searching = !!(await searchParams).q;
-  const regions = new Set(SOURCES.filter((s) => s.kind === 'cert' && s.region !== 'EU').map((s) => s.region));
-
   return (
     <>
-      {!searching && (
-        <div className="mb-8 max-w-2xl space-y-3 pt-6 sm:pt-10">
-          <h1 className="text-3xl font-semibold tracking-tight">Search vulnerabilities worldwide</h1>
-          <p className="leading-relaxed text-muted">
-            One search across the US and EU databases, vendor advisories and bulletins from {regions.size} national and regional
-            CERTs. <Link href="/sources" className="text-ink underline underline-offset-3">See the sources</Link>.
-          </p>
-        </div>
-      )}
+      <h1 className="sr-only">Search vulnerabilities</h1>
       <Suspense>
         <SearchView />
       </Suspense>
       {!searching && (
-        <Suspense>
-          <RecentlyExploited />
-        </Suspense>
+        <div className="wrap mt-12 space-y-16">
+          <section>
+            <h2 className="heading">Most warned about</h2>
+            <p className="mb-5 mt-1 max-w-[70ch] text-muted">
+              From bulletins in the last two weeks. A filled code means that country&apos;s agency has warned about the CVE.
+            </p>
+            <Suspense fallback={<p role="status" className="min-h-[40rem] text-muted">Reading the latest bulletins.</p>}>
+              <MostWarned />
+            </Suspense>
+          </section>
+          <Suspense>
+            <RecentlyExploited />
+          </Suspense>
+        </div>
       )}
     </>
   );

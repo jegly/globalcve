@@ -4,13 +4,13 @@ Search for a vulnerability once and see what the US and EU databases, vendors an
 
 Live at [globalcve.xyz](https://globalcve.xyz).
 
-![Search results for "mitel", with matching CVEs on the left and CERT advisories on the right](docs/assets/search.jpg)
+![Home page listing the CVEs that the most countries have warned about](docs/assets/home.jpg)
 
 ## What it does
 
 - Merges every source's entry for a CVE into one result, with a link back to each original.
 - Shows which CVEs are being exploited (CISA KEV), have a public exploit (ExploitDB), or are likely to be exploited soon (EPSS).
-- Matches CVEs to bulletins from CERTs in Japan, Germany, France, the Netherlands, Italy, Poland, Sweden, Canada and Hong Kong.
+- Matches CVEs to warnings from national agencies in China, Japan, Germany, France, the Netherlands, Italy, Poland, Sweden, Canada and Hong Kong.
 - Tells you when a source didn't answer, so you know the results are incomplete.
 
 There is also a feed of the [latest CVEs](https://globalcve.xyz/latest), a [dashboard](https://globalcve.xyz/dashboard) and a JSON API.
@@ -38,16 +38,19 @@ Then open http://localhost:3000. It works without any keys, but both of these ra
 | Type | Sources |
 | --- | --- |
 | Databases | NVD, EUVD, CVE.org, with CIRCL as its fallback |
-| CERTs | JVN (Japan), CERT-Bund (Germany), CERT-FR (France), NCSC-NL (Netherlands), CSIRT Italia, CERT Polska, CERT-SE (Sweden), CERT-EU, Canadian Centre for Cyber Security, HKCERT (Hong Kong) |
-| Vendors and packages | Red Hat, Microsoft, Cisco, GitHub Advisories, OSV (includes Debian and Ubuntu) |
+| National agencies | CNVD (China), JVN (Japan), CERT-Bund (Germany), CERT-FR (France), NCSC-NL (Netherlands), CSIRT Italia, CERT Polska, CERT-SE (Sweden), CERT-EU, Canadian Centre for Cyber Security, HKCERT (Hong Kong) |
+| Phones and hardware | Apple, Android, Samsung, Huawei, Lenovo, Qualcomm, MediaTek, Unisoc, Intel, AMD, NVIDIA |
+| Other vendors and packages | Red Hat, Microsoft, Cisco, GitHub Advisories, OSV (includes Debian and Ubuntu) |
 | Exploitation | CISA KEV, ExploitDB, EPSS |
 
 Some limits to know about:
 
-- CERT and Cisco bulletins come from feeds that only carry recent items, so older CVEs won't show them.
+- Bulletins come from feeds that mostly carry recent items, so older CVEs may not show who warned about them.
+- CNVD blocks automated access, so its entries come from the copy kept by [CIRCL](https://cve.circl.lu). Titles are in Chinese.
+- Most phone and hardware makers have no feed. Their entries are the CVE records they publish themselves, read from NVD and ENISA. Apple, Android and MediaTek bulletins are read too.
 - For very broad searches, only the newest 2,000 NVD matches are loaded. The page says so when that happens.
 - ExploitDB is a copy in `data/exploitdb`, not a live feed. To update it, replace `files_exploits.csv` with the [current one](https://gitlab.com/exploit-database/exploitdb).
-- China's CNNVD and CNVD, Russia's BDU and South Korea's KNVD have no feed that can be read reliably. Spain's INCIBE is too slow to query.
+- China's second database (CNNVD), Russia's BDU and South Korea's KNVD have no feed that can be read reliably. Spain's INCIBE is too slow to query.
 
 ## API
 

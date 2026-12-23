@@ -1,4 +1,4 @@
-import { cached, getJson, getText, mapLimit } from '../http';
+import { cached, getJson, getText, mapLimit, orNull } from '../http';
 import { decodeEntities, extractCves, isoDate, plainText, safeUrl, unique } from '../text';
 import { severityFromScore, severityFromWord, type Advisory, type Severity } from '../types';
 
@@ -122,10 +122,123 @@ async function loadCertBund(): Promise<Advisory[]> {
   }));
 }
 
+type CnvdItem = {
+  number: string;
+  title: string;
+  serverity?: string;
+  openTime?: string;
+  cves?: unknown;
+  products?: { product?: string | string[] };
+};
+
+const toCnvdAdvisory = (item: CnvdItem): Advisory => ({
+  id: item.number,
+  source: 'CNVD',
+  title: item.title,
+  url: `https://www.cnvd.org.cn/flaw/show/${encodeURIComponent(item.number)}`,
+  published: isoDate(item.openTime),
+  severity: severityFromWord(item.serverity),
+  cves: extractCves(JSON.stringify(item.cves ?? '')),
+  products: [item.products?.product ?? []].flat(),
+});
+
+/** CNVD turns automated clients away, so this reads CIRCL's copy. */
+async function loadCnvd(): Promise<Advisory[]> {
+  const pages = await Promise.all(
+    [1, 2, 3, 4, 5].map((page) =>
+      getJson<CnvdItem[]>(`https://cve.circl.lu/api/vulnerability/?source=cnvd&per_page=100&page=${page}`),
+    ),
+  );
+  return pages.flat().map(toCnvdAdvisory);
+}
+
+/** Finds CNVD's entry for a CVE of any age. */
+export function lookupCnvd(id: string): Promise<Advisory[]> {
+  return cached(`cnvd:${id}`, 3600, async () => {
+    const record = await orNull(
+      getJson<{ 'vulnerability-lookup:linked'?: { cnvd?: [string, CnvdItem][] } }>(
+        `https://cve.circl.lu/api/vulnerability/${id}?with_linked=true`,
+      ),
+    );
+    return (record?.['vulnerability-lookup:linked']?.cnvd ?? []).map(([, item]) => toCnvdAdvisory(item));
+  });
+}
+
+/** The last six months of a bulletin that has one page per month. */
+async function loadMonthly(source: string, url: (year: number, month: Date) => string, title: string): Promise<Advisory[]> {
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)));
+  const bulletins = await Promise.all(
+    months.map(async (month): Promise<Advisory[]> => {
+      const link = url(month.getUTCFullYear(), month);
+      const html = await orNull(getText(link)); // This month's may not be out yet.
+      if (html === null) return [];
+      return [
+        {
+          id: `${source}-${month.toISOString().slice(0, 7)}`,
+          source,
+          title: `${title}, ${monthName(month)} ${month.getUTCFullYear()}`,
+          url: link,
+          published: isoDate(html.match(/Published ([A-Z][a-z]+ \d{1,2}, \d{4})/)?.[1]) ?? month.toISOString(),
+          severity: 'UNKNOWN',
+          cves: extractCves(html),
+          products: [],
+        },
+      ];
+    }),
+  );
+  return bulletins.flat();
+}
+
+const monthName = (date: Date) => date.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+
+async function loadApple(): Promise<Advisory[]> {
+  const html = await getText('https://support.apple.com/en-us/100100');
+  const releases = (html.match(/<tr>[\s\S]*?<\/tr>/g) ?? []).flatMap((row) => {
+    const link = row.match(/<a href="(https:\/\/support\.apple\.com\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+    const date = isoDate(plainText(row).match(/\d{1,2} [A-Z][a-z]{2} \d{4}/)?.[0]);
+    return link && date ? [{ url: link[1], title: plainText(decodeEntities(link[2])), date }] : [];
+  });
+  return mapLimit(releases.slice(0, 30), 10, async ({ url, title, date }) => ({
+    id: `APPLE-${url.split('/').pop()}`,
+    source: 'APPLE',
+    title: `Apple security update: ${title}`,
+    url,
+    published: date,
+    severity: 'UNKNOWN' as const,
+    cves: await cached(`detail:${url}`, 21_600, async () => extractCves(await getText(url))).catch(() => []),
+    products: [],
+  }));
+}
+
 export type AdvisoryLoader = { source: string; load: () => Promise<Advisory[]> };
 
 export const ADVISORY_LOADERS: AdvisoryLoader[] = [
   { source: 'CERT-BUND', load: () => cached('adv:CERT-BUND', 1800, loadCertBund) },
+  { source: 'CNVD', load: () => cached('adv:CNVD', 3600, loadCnvd) },
+  { source: 'APPLE', load: () => cached('adv:APPLE', 3600, loadApple) },
+  {
+    source: 'ANDROID',
+    load: () =>
+      cached('adv:ANDROID', 21_600, () =>
+        loadMonthly(
+          'ANDROID',
+          (year, month) => `https://source.android.com/docs/security/bulletin/${year}/${month.toISOString().slice(0, 10)}`,
+          'Android Security Bulletin',
+        ),
+      ),
+  },
+  {
+    source: 'MEDIATEK',
+    load: () =>
+      cached('adv:MEDIATEK', 21_600, () =>
+        loadMonthly(
+          'MEDIATEK',
+          (year, month) => `https://www.mediatek.com/product-security-bulletin/${monthName(month)}-${year}`,
+          'MediaTek Product Security Bulletin',
+        ),
+      ),
+  },
   ...FEEDS.map((feed) => ({
     source: feed.source,
     load: () => cached(`adv:${feed.source}`, 1800, () => loadFeed(feed)),

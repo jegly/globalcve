@@ -3,19 +3,21 @@ import { getExploits } from './exploitdb';
 import { cached, HttpError, withDeadline } from './http';
 import { getKev, type KevEntry } from './kev';
 import { CVE_ID, matches, parseQuery, upstreamKeywords } from './query';
-import { ADVISORY_LOADERS } from './sources/advisories';
+import { ADVISORY_LOADERS, lookupCnvd } from './sources/advisories';
 import { lookupCveOrg } from './sources/cveorg';
-import { searchEuvd } from './sources/euvd';
+import { searchEuvd, searchPublisher } from './sources/euvd';
+import { warningRegions } from './sources/meta';
 import { latestNvd, lookupNvd, searchNvd } from './sources/nvd';
+import { PUBLISHERS } from './sources/publishers';
 import {
   isPackageName, lookupGitHub, lookupMsrc, lookupOsv, lookupRedHat, searchGitHub, searchMsrc, searchOsv, searchRedHat,
 } from './sources/vendors';
 import { unique } from './text';
-import type { Advisory, Exploit, SourceRecord, SourceStatus, Vulnerability } from './types';
+import type { Advisory, Exploit, Severity, SourceRecord, SourceStatus, Vulnerability } from './types';
 
 /** Earlier sources win when they disagree on description, score or date. */
 const PRIORITY = ['NVD', 'CVE.ORG', 'CIRCL', 'EUVD', 'GITHUB', 'REDHAT', 'MSRC', 'OSV', 'KEV'];
-const rank = (source: string) => PRIORITY.indexOf(source);
+const rank = (source: string) => (PRIORITY.indexOf(source) + 1 || 99);
 
 const ADVISORY_DEADLINE = 6_000;
 
@@ -27,6 +29,9 @@ function describeError(err: unknown): string {
   if (err instanceof HttpError) return err.status === 429 || err.status === 403 ? 'rate limited' : err.message;
   return 'unreachable';
 }
+
+/** One CVE can have both a database record and the vendor's. */
+const countIds = (records: SourceRecord[]) => new Set(records.map((r) => r.id)).size;
 
 /** Runs a source without letting its failure affect the others. */
 async function attempt<T>(
@@ -124,13 +129,23 @@ const loadKev = (statuses: SourceStatus[]) =>
 const loadExploits = (statuses: SourceStatus[]) =>
   attempt('EXPLOITDB', statuses, getExploits, new Map<string, Exploit[]>(), (m) => m.size);
 
+/** Some vendors have both a bulletin feed and CVE records. Report those as one source. */
+function combine(statuses: SourceStatus[]): SourceStatus[] {
+  const bySource = new Map<string, SourceStatus>();
+  for (const status of statuses) {
+    const other = bySource.get(status.source);
+    bySource.set(status.source, other ? { ...other, ...(status.ok ? {} : status), count: other.count + status.count } : status);
+  }
+  return [...bySource.values()];
+}
+
 /** KEV and ExploitDB load whole catalogs. Report how many results they matched instead. */
 function finish(vulnerabilities: Vulnerability[], advisories: Advisory[], sources: SourceStatus[]): SearchResult {
   for (const status of sources) {
     if (status.source === 'KEV') status.count = vulnerabilities.filter((v) => v.kev).length;
     if (status.source === 'EXPLOITDB') status.count = vulnerabilities.filter((v) => v.exploits.length).length;
   }
-  return { vulnerabilities, advisories, sources };
+  return { vulnerabilities, advisories, sources: combine(sources) };
 }
 
 /** Results with a failed source are kept only briefly, so the source gets another chance. */
@@ -150,10 +165,11 @@ function lookup(id: string): Promise<SearchResult> {
     const one = (source: string, load: () => Promise<SourceRecord[]>) =>
       attempt(source, sources, async () => (await load()).filter((r) => r.id === id), [], (r) => r.length);
 
-    const [kev, exploits, advisories, ...records] = await Promise.all([
+    const [kev, exploits, recent, older, ...records] = await Promise.all([
       loadKev(sources),
       loadExploits(sources),
       loadAdvisories(sources, mentions),
+      lookupCnvd(id).catch(() => []),
       one('NVD', () => lookupNvd(id)),
       one('CVE.ORG', () => lookupCveOrg(id)),
       one('EUVD', () => searchEuvd(id)),
@@ -162,6 +178,9 @@ function lookup(id: string): Promise<SearchResult> {
       one('OSV', () => lookupOsv(id)),
       one('MSRC', () => lookupMsrc(id)),
     ]);
+    const advisories = [...recent, ...older.filter((a) => !recent.some((r) => r.id === a.id))];
+    const cnvd = sources.find((s) => s.source === 'CNVD');
+    if (cnvd) cnvd.count = advisories.filter((a) => a.source === 'CNVD' && mentions(a)).length;
     const entry = kev.get(id);
     const all = [...records.flat(), ...(entry ? [kevRecord(entry)] : [])];
     return finish(merge(all, kev, exploits, advisories), advisories.filter(mentions), sources);
@@ -175,9 +194,11 @@ function keywordSearch(query: string): Promise<SearchResult> {
 
   return cached(`search:${query.toLowerCase()}`, ttl, async () => {
     const sources: SourceStatus[] = [];
+    const terms = [...parsed.all, ...parsed.any.flat()].flatMap((t) => t.split(/\s+/));
+    const vendors = PUBLISHERS.filter((p) => p.words.some((w) => terms.includes(w))).slice(0, 2);
     const packages = keywords.filter(isPackageName);
     const wanted = (a: Advisory) => matches([a.id, a.title, ...a.products, ...a.cves].join(' '), parsed);
-    const relevant = (r: SourceRecord) => matches([r.id, r.description, ...(r.affected ?? [])].join(' '), parsed);
+    const relevant = (r: SourceRecord) => matches([r.id, r.description, ...(r.affected ?? []), ...(r.keywords ?? [])].join(' '), parsed);
 
     const run = (source: string, terms: string[], fn: (term: string) => Promise<Loaded>) =>
       attempt<Loaded>(
@@ -185,8 +206,8 @@ function keywordSearch(query: string): Promise<SearchResult> {
         sources,
         async () => {
           const parts = await Promise.all(terms.map(fn));
-          const loaded = parts.reduce((n, p) => n + p.records.length, 0);
-          const available = parts.reduce((n, p) => n + (p.available ?? p.records.length), 0);
+          const loaded = parts.reduce((n, p) => n + countIds(p.records), 0);
+          const available = parts.reduce((n, p) => n + (p.available ?? countIds(p.records)), 0);
           return {
             records: parts.flatMap((p) => p.records).filter(relevant),
             // Rejected CVEs make small gaps, so only a full page of difference counts as truncated.
@@ -194,7 +215,7 @@ function keywordSearch(query: string): Promise<SearchResult> {
           };
         },
         { records: [] },
-        (r) => r.records.length,
+        (r) => countIds(r.records),
         (r) => r.available,
       );
     const plain = (fn: (term: string) => Promise<SourceRecord[]>) => async (term: string) => ({ records: await fn(term) });
@@ -204,6 +225,7 @@ function keywordSearch(query: string): Promise<SearchResult> {
       loadExploits(sources),
       loadAdvisories(sources, wanted),
       run('NVD', keywords, searchNvd),
+      ...vendors.map((p) => run(p.id, [p.id], async () => ({ records: await searchPublisher(p) }))),
       run('EUVD', keywords, plain(searchEuvd)),
       run('MSRC', keywords, plain(searchMsrc)),
       run('REDHAT', packages, plain(searchRedHat)),
@@ -225,7 +247,7 @@ export function latest(days: number): Promise<SearchResult> {
       loadKev(sources),
       loadExploits(sources),
       loadAdvisories(sources, recent),
-      attempt<Loaded>('NVD', sources, () => latestNvd(days), { records: [] }, (r) => r.records.length),
+      attempt<Loaded>('NVD', sources, () => latestNvd(days), { records: [] }, (r) => countIds(r.records)),
     ]);
     return finish(merge(nvd.records, kev, exploits, advisories), advisories.filter(recent), sources);
   });
@@ -240,4 +262,39 @@ export async function withEpss(vulnerabilities: Vulnerability[]): Promise<Vulner
     console.warn(`[EPSS] ${describeError(err)}`);
     return vulnerabilities;
   }
+}
+
+export type Warning = { id: string; title: string; score: number | null; severity: Severity; regions: string[]; exploited: boolean };
+
+/** CVEs that the most national agencies have warned about in the last two weeks. */
+export async function mostWarned(size: number): Promise<Warning[]> {
+  const [advisories, kev] = await Promise.all([loadAdvisories([], () => true), getKev().catch(() => new Map<string, KevEntry>())]);
+  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const seen = new Map<string, { sources: Set<string>; newest: string }>();
+  for (const { published, cves, source } of advisories) {
+    if (!published || published < since) continue;
+    for (const cve of cves) {
+      const entry = seen.get(cve) ?? { sources: new Set(kev.has(cve) ? ['KEV'] : []), newest: '' };
+      entry.sources.add(source);
+      if (published > entry.newest) entry.newest = published;
+      seen.set(cve, entry);
+    }
+  }
+  const ranked = [...seen]
+    .map(([id, { sources, newest }]) => ({ id, newest, regions: [...warningRegions([...sources])] }))
+    .sort((a, b) => b.regions.length - a.regions.length || b.newest.localeCompare(a.newest))
+    .slice(0, size);
+  return Promise.all(
+    ranked.map(async ({ id, regions }) => {
+      const [record] = await lookupCveOrg(id).catch(() => []);
+      return {
+        id,
+        regions,
+        title: kev.get(id)?.vulnerabilityName ?? record?.description ?? 'Details not published yet',
+        score: record?.score ?? null,
+        severity: record?.severity ?? 'UNKNOWN',
+        exploited: kev.has(id),
+      };
+    }),
+  );
 }

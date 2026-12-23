@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SOURCES } from '@/lib/sources/meta';
+import Band from './Band';
 import Results from './Results';
 
 const FILTERS = ['severity', 'source', 'within', 'sort', 'isKev', 'hasExploit'];
@@ -35,7 +36,7 @@ export default function SearchView() {
   const url = `/api/cves?${api}`;
 
   const select = (name: string, label: string, options: [string, string][]) => (
-    <select name={name} aria-label={label} defaultValue={params.get(name) ?? ''} onChange={refine} className="field">
+    <select name={name} aria-label={label} defaultValue={params.get(name) ?? ''} onChange={refine} className="h-10 min-w-0 rounded-sm bg-coal/10 px-2.5 font-medium hover:bg-coal/15">
       {options.map(([value, text]) => (
         <option key={value} value={value}>{text}</option>
       ))}
@@ -43,51 +44,53 @@ export default function SearchView() {
   );
   const checkbox = (name: string, label: string) => (
     <label className="flex h-10 items-center gap-2 px-1">
-      <input type="checkbox" name={name} value="true" defaultChecked={params.has(name)} onChange={refine} className="size-4 accent-accent" />
+      <input type="checkbox" name={name} value="true" defaultChecked={params.has(name)} onChange={refine} className="size-4 accent-coal" />
       {label}
     </label>
   );
 
   return (
     <>
-      <form
-        key={params.toString()}
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(e.currentTarget);
-        }}
-        className="space-y-3"
-      >
-        <div className="flex gap-2">
-          <input
-            name="q"
-            type="search"
-            required
-            maxLength={200}
-            defaultValue={query}
-            aria-label="CVE ID, product or keyword"
-            placeholder="CVE-2021-44228, openssl, nginx|apache"
-            className="field h-12 min-w-0 flex-1 text-base placeholder:text-muted/70"
-          />
-          <button className="button h-12">Search</button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          {select('severity', 'Severity', [
-            ['', 'Any severity'], ['CRITICAL', 'Critical'], ['HIGH', 'High'], ['MEDIUM', 'Medium'], ['LOW', 'Low'], ['UNKNOWN', 'Not scored'],
-          ])}
-          {select('source', 'Source', [
-            ['', 'Any source'],
-            ...SOURCES.filter((s) => s.id !== 'EPSS').map((s): [string, string] => [s.id, s.region ? `${s.name} (${s.region})` : s.name]),
-          ])}
-          {select('within', 'Published', [['', 'Any date'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['365', 'Last year']])}
-          {select('sort', 'Sort', [['', 'Newest first'], ['oldest', 'Oldest first'], ['score', 'Highest score']])}
-          {checkbox('isKev', 'Known exploited')}
-          {checkbox('hasExploit', 'Public exploit')}
-        </div>
-      </form>
+      <Band>
+        <form
+          key={params.toString()}
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(e.currentTarget);
+          }}
+          className="space-y-3"
+        >
+          <div className="flex gap-2">
+            <input
+              name="q"
+              type="search"
+              required
+              maxLength={200}
+              defaultValue={query}
+              aria-label="CVE ID, product or keyword"
+              placeholder="CVE-2021-44228, openssl, nginx|apache"
+              className="h-14 min-w-0 flex-1 rounded-sm bg-white px-4 text-lg text-coal placeholder:text-[#5a616c]"
+            />
+            <button className="h-14 rounded-sm bg-coal px-5 font-semibold text-white hover:bg-black sm:px-8">Search</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {select('severity', 'Severity', [
+              ['', 'Any severity'], ['CRITICAL', 'Critical'], ['HIGH', 'High'], ['MEDIUM', 'Medium'], ['LOW', 'Low'], ['UNKNOWN', 'Not scored'],
+            ])}
+            {select('source', 'Source', [
+              ['', 'Any source'],
+              ...SOURCES.filter((s) => s.id !== 'EPSS').map((s): [string, string] => [s.id, s.region ? `${s.name} (${s.region})` : s.name]),
+            ])}
+            {select('within', 'Published', [['', 'Any date'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['365', 'Last year']])}
+            {select('sort', 'Sort', [['', 'Newest first'], ['oldest', 'Oldest first'], ['score', 'Highest score']])}
+            {checkbox('isKev', 'Known exploited')}
+            {checkbox('hasExploit', 'Public exploit')}
+          </div>
+        </form>
+      </Band>
       {query && (
-        <div className="mt-8">
+        <div className="wrap mt-10">
           <Results key={url} url={url} />
         </div>
       )}

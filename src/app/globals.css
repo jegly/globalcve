@@ -1,24 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ground: #131519;
-  --color-panel: #1a1d23;
-  --color-line: #2c313a;
-  --color-ink: #e7e9ec;
-  --color-muted: #9ba4b0;
-  --color-accent: #50fa7b;
-  --color-critical: #f2555a;
-  --color-high: #ee8a3c;
-  --color-medium: #dcb93f;
-  --color-low: #5fa8e6;
-  --color-unknown: #747d8a;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --color-ground: light-dark(#ffffff, #14161a);
+  --color-panel: light-dark(#f3f4f6, #1e2126);
+  --color-line: light-dark(#d9dce1, #33373f);
+  --color-ink: light-dark(#14161a, #eceef1);
+  --color-muted: light-dark(#5a616c, #a0a7b2);
+  --color-alarm: light-dark(#b8141b, #ff8a86);
+  /* The header keeps these in both modes. */
+  --color-signal: #ffd21f;
+  --color-coal: #14161a;
+  --color-critical: #c4161c;
+  --color-high: #ff8b3d;
+  --color-medium: #f5cf3b;
+  --color-low: #9ccbf2;
+  --color-unknown: #b4bac3;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light dark;
     background: var(--color-ground);
     color: var(--color-ink);
   }
@@ -27,7 +30,7 @@
     text-underline-offset: 3px;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid currentColor;
     outline-offset: 2px;
   }
   button,
@@ -37,13 +40,25 @@
 }
 
 @layer components {
-  .field {
-    @apply h-10 rounded border border-line bg-panel px-3 text-sm text-ink;
+  .wrap {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
   }
-  .button {
-    @apply h-10 rounded bg-accent px-5 text-sm font-semibold text-ground hover:bg-accent/85 disabled:opacity-50;
+  .band {
+    @apply bg-signal text-coal;
+    color-scheme: light;
+  }
+  .title {
+    @apply text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl;
+    font-stretch: 112%;
+  }
+  .heading {
+    @apply text-xl font-bold;
+    font-stretch: 108%;
   }
   .button-quiet {
-    @apply h-10 rounded border border-line px-4 text-sm hover:border-muted disabled:opacity-50;
+    @apply h-10 rounded-sm bg-panel px-4 text-sm font-semibold hover:bg-line disabled:opacity-50;
+  }
+  .link {
+    @apply underline decoration-1 underline-offset-3;
   }
 }

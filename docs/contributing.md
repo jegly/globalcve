@@ -29,6 +29,10 @@ If it publishes RSS or Atom:
 
 CVE IDs are picked out of each item automatically. If the feed leaves them out but has a machine-readable page per advisory, set `detail`, as CERT-FR and NCSC-NL do.
 
+## Adding a vendor that has no feed
+
+If the vendor publishes its own CVE records, add it to `src/lib/sources/publishers.ts` with the address NVD lists as the record's source and its name in ENISA's database, then add it to `meta.ts`.
+
 ## Adding a searchable API
 
 Write a function that takes a search term and returns `SourceRecord[]`, using `vendors.ts` as a guide, then call it from `keywordSearch` and `lookup` in `search.ts`. Let errors throw: `search.ts` catches them and reports the source as unavailable.

@@ -59,16 +59,16 @@ export default function Results({ url }: { url: string }) {
   }
 
   return (
-    <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
       <section className="min-w-0 space-y-4">
-        <h2 className="font-semibold">
+        <h2 className="heading">
           {data.total.toLocaleString('en')} {data.total === 1 ? 'vulnerability' : 'vulnerabilities'}
         </h2>
         <SourceNotes sources={data.sources} />
         {data.results.length > 0 ? (
           <VulnerabilityList items={data.results} />
         ) : (
-          <p className="text-sm text-muted">Nothing matched. Try fewer words or remove a filter.</p>
+          data.sources.every((s) => s.ok) && <p className="text-muted">Nothing matched. Try fewer words or remove a filter.</p>
         )}
         {problem}
         {data.results.length < data.total && !error && (
@@ -78,7 +78,7 @@ export default function Results({ url }: { url: string }) {
         )}
       </section>
       <aside className="min-w-0 space-y-4">
-        <h2 className="font-semibold">
+        <h2 className="heading">
           Advisories <span className="font-normal text-muted">{data.advisoryTotal}</span>
         </h2>
         {data.advisories.length > 0 ? (

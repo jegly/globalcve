@@ -1,6 +1,7 @@
 import { cached, getJson } from '../http';
 import { isoDate, safeUrl, unique } from '../text';
 import { severityFromScore, type SourceRecord } from '../types';
+import { publisherByEmail } from './publishers';
 
 const API = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
 const PAGE = 2000;
@@ -8,6 +9,7 @@ const PAGE = 2000;
 type Metric = { type: string; cvssData: { baseScore: number } };
 type NvdCve = {
   id: string;
+  sourceIdentifier?: string;
   published: string;
   vulnStatus?: string;
   descriptions: { lang: string; value: string }[];
@@ -33,26 +35,39 @@ function score(metrics: NvdCve['metrics']): number | undefined {
   }
 }
 
+/** The vendor's own entry, when the vendor wrote the record. */
+function publisherRecord(cve: NvdCve): SourceRecord[] {
+  const publisher = publisherByEmail.get(cve.sourceIdentifier ?? '');
+  if (!publisher) return [];
+  const host = new URL(publisher.bulletins).hostname.split('.').slice(-2).join('.');
+  const own = (cve.references ?? []).map((r) => safeUrl(r.url)).find((url) => url && new URL(url).hostname.endsWith(host));
+  return [{ id: cve.id, source: publisher.id, url: own ?? publisher.bulletins, keywords: publisher.words }];
+}
+
 function toRecords(page: Page): SourceRecord[] {
   return page.vulnerabilities
     .filter(({ cve }) => cve.vulnStatus !== 'Rejected')
-    .map(({ cve }) => ({
-      id: cve.id,
-      source: 'NVD',
-      url: `https://nvd.nist.gov/vuln/detail/${cve.id}`,
-      description: cve.descriptions.find((d) => d.lang === 'en')?.value,
-      score: score(cve.metrics),
-      severity: severityFromScore(score(cve.metrics)),
-      // NVD timestamps are UTC but carry no zone.
-      published: isoDate(`${cve.published}Z`) ?? undefined,
-      cwes: unique((cve.weaknesses ?? []).flatMap((w) => w.description.map((d) => d.value))).filter((c) => /^CWE-\d+$/.test(c)),
-      affected: unique(
-        (cve.affected ?? []).flatMap((a) =>
-          (a.affectedData ?? []).map((p) => [p.vendor, p.product].filter((x) => x && x !== 'n/a').join(' ')),
-        ),
-      ).slice(0, 20),
-      references: unique((cve.references ?? []).map((r) => safeUrl(r.url))),
-    }));
+    .flatMap(({ cve }) => [nvdRecord(cve), ...publisherRecord(cve)]);
+}
+
+function nvdRecord(cve: NvdCve): SourceRecord {
+  return {
+    id: cve.id,
+    source: 'NVD',
+    url: `https://nvd.nist.gov/vuln/detail/${cve.id}`,
+    description: cve.descriptions.find((d) => d.lang === 'en')?.value,
+    score: score(cve.metrics),
+    severity: severityFromScore(score(cve.metrics)),
+    // NVD timestamps are UTC but carry no zone.
+    published: isoDate(`${cve.published}Z`) ?? undefined,
+    cwes: unique((cve.weaknesses ?? []).flatMap((w) => w.description.map((d) => d.value))).filter((c) => /^CWE-\d+$/.test(c)),
+    affected: unique(
+      (cve.affected ?? []).flatMap((a) =>
+        (a.affectedData ?? []).map((p) => [p.vendor, p.product].filter((x) => x && x !== 'n/a').join(' ')),
+      ),
+    ).slice(0, 20),
+    references: unique((cve.references ?? []).map((r) => safeUrl(r.url))),
+  };
 }
 
 /** NVD lists oldest first, so for big result sets the last page is the one that matters. */

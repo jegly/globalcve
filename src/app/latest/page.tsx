@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { parseDays } from '@/lib/respond';
+import Band from '../components/Band';
 import Results from '../components/Results';
 
 export const metadata: Metadata = { title: 'Latest vulnerabilities' };
@@ -12,13 +13,12 @@ export default async function LatestPage({ searchParams }: { searchParams: Promi
   const days = parseDays(params.days ?? null);
   const sort = params.sort === 'score' ? 'score' : 'newest';
   const url = `/api/latest-cves?days=${days}&sort=${sort}`;
-  const tab = (active: boolean) => `rounded px-3 py-1.5 hover:no-underline ${active ? 'bg-line text-ink' : 'text-muted hover:text-ink'}`;
+  const tab = (active: boolean) => `rounded-sm px-3 py-2 font-medium hover:no-underline ${active ? 'bg-coal text-white' : 'hover:bg-coal/10'}`;
 
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Latest vulnerabilities</h1>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      <Band title="Latest vulnerabilities">
+        <div className="-ml-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
           <nav aria-label="Time range" className="flex">
             {WINDOWS.map(([value, label]) => (
               <Link key={value} prefetch={false} href={`/latest?days=${value}&sort=${sort}`} aria-current={value === days || undefined} className={tab(value === days)}>
@@ -31,8 +31,10 @@ export default async function LatestPage({ searchParams }: { searchParams: Promi
             <Link prefetch={false} href={`/latest?days=${days}&sort=score`} aria-current={sort === 'score' || undefined} className={tab(sort === 'score')}>Highest score</Link>
           </nav>
         </div>
+      </Band>
+      <div className="wrap mt-10">
+        <Results key={url} url={url} />
       </div>
-      <Results key={url} url={url} />
     </>
   );
 }

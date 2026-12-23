@@ -13,6 +13,8 @@ export type SourceRecord = {
   cwes?: string[];
   affected?: string[];
   references?: string[];
+  /** Extra words this record should be found by, such as the vendor's name. */
+  keywords?: string[];
 };
 
 /** A bulletin from a national CERT or vendor. One advisory can cover many CVEs. */
@@ -78,6 +80,7 @@ const SEVERITY_WORDS: Record<string, Severity> = {
   high: 'HIGH', important: 'HIGH', hoch: 'HIGH',
   medium: 'MEDIUM', moderate: 'MEDIUM', mittel: 'MEDIUM',
   low: 'LOW', niedrig: 'LOW',
+  高: 'HIGH', 中: 'MEDIUM', 低: 'LOW',
 };
 
 export function severityFromWord(word: string | null | undefined): Severity {

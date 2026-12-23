@@ -11,7 +11,7 @@ export function BarList({ items }: { items: (Count & { href?: string; fill?: str
             {item.href ? <a href={item.href}>{item.label}</a> : <span>{item.label}</span>}
             <span className="tabular-nums text-muted">{item.count.toLocaleString('en')}</span>
           </div>
-          <div className={`h-1.5 rounded-r ${item.fill ?? 'bg-low'}`} style={{ width: `${(item.count / max) * 100}%` }} />
+          <div className={`h-2.5 rounded-r-sm ${item.fill ?? 'bg-ink'}`} style={{ width: `${(item.count / max) * 100}%` }} />
         </li>
       ))}
     </ul>
@@ -28,7 +28,7 @@ export function Columns({ items, format, label }: { items: Count[]; format: (lab
           <div className="flex h-48 flex-col justify-end border-b border-line px-px">
             <span className="mb-1 tabular-nums text-muted group-hover:text-ink">{item.count.toLocaleString('en')}</span>
             <div
-              className="mx-auto w-full max-w-10 shrink-0 rounded-t bg-low group-hover:bg-low/75"
+              className="mx-auto w-full max-w-10 shrink-0 rounded-t-sm bg-ink group-hover:bg-ink/75"
               style={{ height: `${(item.count / max) * 85}%` }}
             />
           </div>

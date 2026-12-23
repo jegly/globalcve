@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { sourceName } from '@/lib/sources/meta';
 import { getStats } from '@/lib/stats';
 import AdvisoryList from '../components/AdvisoryList';
+import Band from '../components/Band';
 import { BarList, Columns } from '../components/Charts';
 import SourceNotes from '../components/SourceNotes';
 import { SEVERITY_FILL, SEVERITY_LABEL } from '../components/Tags';
@@ -17,8 +18,8 @@ const month = (iso: string) => new Date(`${iso}-01`).toLocaleDateString('en-GB',
 function Figure({ value, label }: { value: number; label: string }) {
   return (
     <div>
-      <dd className="text-3xl font-semibold tracking-tight">{value.toLocaleString('en')}</dd>
-      <dt className="mt-1 text-sm text-muted">{label}</dt>
+      <dd className="text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">{value.toLocaleString('en')}</dd>
+      <dt className="mt-1 text-muted">{label}</dt>
     </div>
   );
 }
@@ -26,9 +27,9 @@ function Figure({ value, label }: { value: number; label: string }) {
 function Panel({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section className="min-w-0">
-      <h2 className="font-semibold">{title}</h2>
-      <p className="mb-4 mt-0.5 text-sm text-muted">{note}</p>
-      {children}
+      <h2 className="heading">{title}</h2>
+      {note && <p className="mt-1 text-muted">{note}</p>}
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
@@ -37,7 +38,7 @@ async function Dashboard() {
   await connection();
   const s = await getStats();
   return (
-    <div className="space-y-12">
+    <div className="space-y-16">
       <SourceNotes sources={s.failed} />
       <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
         <Figure value={s.total} label={`CVEs published in ${s.days} days`} />
@@ -45,7 +46,7 @@ async function Dashboard() {
         <Figure value={s.kevTotal} label="in CISA's exploited catalog" />
         <Figure value={s.kevRansomware} label="of those, used by ransomware" />
       </dl>
-      <div className="grid gap-x-12 gap-y-12 md:grid-cols-2">
+      <div className="grid gap-x-16 gap-y-16 md:grid-cols-2">
         <Panel title="Published per day" note="From NVD, in UTC. Today is still being counted.">
           <Columns items={s.byDay} format={day} label="CVEs published per day" />
         </Panel>
@@ -70,7 +71,7 @@ async function Dashboard() {
         </Panel>
       </div>
       <Panel title="Newest advisories">
-        <AdvisoryList items={s.advisories} />
+        <AdvisoryList items={s.advisories} columns />
       </Panel>
     </div>
   );
@@ -79,10 +80,12 @@ async function Dashboard() {
 export default function DashboardPage() {
   return (
     <>
-      <h1 className="mb-8 text-2xl font-semibold tracking-tight">Dashboard</h1>
-      <Suspense fallback={<p role="status" className="text-sm text-muted">Collecting the last week of data.</p>}>
-        <Dashboard />
-      </Suspense>
+      <Band title="The last seven days" />
+      <div className="wrap mt-10">
+        <Suspense fallback={<p role="status" className="text-muted">Collecting the last week of data. This can take up to half a minute.</p>}>
+          <Dashboard />
+        </Suspense>
+      </div>
     </>
   );
 }
